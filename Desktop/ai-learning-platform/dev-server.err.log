@@ -1,0 +1,15 @@
+Error saving chat message: {
+  code: 'PGRST204',
+  details: null,
+  hint: null,
+  message: "Could not find the 'content' column of 'chat_history' in the schema cache"
+}
+[browser] Chat error: Error: Failed to save message
+    at handleSend (components/chat-panel.tsx:114:15)
+  112 |         // Handle auth error or other errors
+  113 |         const errorData = await response.json().catch(() => ({}))
+> 114 |         throw new Error(errorData.error || 'Failed to get response')
+      |               ^
+  115 |       }
+  116 |
+  117 |       const data = await response.json() (components/chat-panel.tsx:134:15)

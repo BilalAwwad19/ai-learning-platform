@@ -1,0 +1,217 @@
+
+> my-project@0.1.0 dev
+> next dev
+
+▲ Next.js 16.2.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://172.31.16.1:3000
+- Environments: .env.local
+✓ Ready in 1733ms
+
+ GET / 200 in 2.1s (next.js: 368ms, proxy.ts: 715ms, application-code: 971ms)
+ GET / 200 in 4.2s (next.js: 40ms, proxy.ts: 3.9s, application-code: 311ms)
+[courses page] supabase.from('courses').select('*'): {
+  count: 1,
+  error: null,
+  data: [
+    {
+      id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+      title: 'Python for Beginners',
+      description: 'Learn Python from scratch through interactive lessons, coding examples, quizzes, and an AI tutor assistant.',
+      created_at: '2026-05-10T17:47:10.972982'
+    }
+  ]
+}
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+[courses page] fetchCoursesWithCurriculum result: { count: 1 }
+ GET /courses 200 in 3.4s (next.js: 224ms, proxy.ts: 532ms, application-code: 2.6s)
+[course page] route params: { courseId: 'a221a03a-0d19-4b87-bc7b-59be5a26738f' }
+[course page] supabase courses row: {
+  courseId: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+  found: true,
+  error: null,
+  data: {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners',
+    description: 'Learn Python from scratch through interactive lessons, coding examples, quizzes, and an AI tutor assistant.',
+    created_at: '2026-05-10T17:47:10.972982'
+  }
+}
+[course page] fetchCourseWithCurriculum: {
+  courseId: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+  found: true,
+  moduleCount: 1,
+  lessonCount: 4,
+  modules: [
+    {
+      id: '977a41f4-9c93-4f74-ae59-171f08b78a99',
+      title: 'Introduction-To-Python',
+      order_index: 1,
+      lessonCount: 4
+    }
+  ]
+}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 4.8s (next.js: 2.1s, proxy.ts: 538ms, application-code: 2.2s)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 404 in 940ms (next.js: 200ms, proxy.ts: 540ms, application-code: 199ms)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 404 in 880ms (next.js: 41ms, proxy.ts: 456ms, application-code: 383ms)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/c39ab842-93ef-4176-b827-c81b0ce5a828 404 in 598ms (next.js: 20ms, proxy.ts: 458ms, application-code: 120ms)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 404 in 778ms (next.js: 41ms, proxy.ts: 575ms, application-code: 161ms)
+ GET /login?redirect=%2Fcourses%2Fa221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 707ms (next.js: 121ms, proxy.ts: 22ms, application-code: 564ms)
+ GET /login?redirect=%2Fcourses%2Fa221a03a-0d19-4b87-bc7b-59be5a26738f%2Flessons%2Ffb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 464ms (next.js: 30ms, proxy.ts: 56ms, application-code: 379ms)
+ GET /login?redirect=%2Fcourses 200 in 456ms (next.js: 219ms, proxy.ts: 43ms, application-code: 193ms)
+✓ Compiled in 702ms
+ GET /login?redirect=%2Fcourses%2Fa221a03a-0d19-4b87-bc7b-59be5a26738f%2Flessons%2Ffb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 726ms (next.js: 218ms, proxy.ts: 35ms, application-code: 474ms)
+ GET /login?redirect=%2Fcourses%2Fa221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 819ms (next.js: 28ms, proxy.ts: 667ms, application-code: 125ms)
+ GET / 200 in 1300ms (next.js: 102ms, proxy.ts: 805ms, application-code: 393ms)
+[courses page] supabase.from('courses').select('*'): {
+  count: 1,
+  error: null,
+  data: [
+    {
+      id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+      title: 'Python for Beginners',
+      description: 'Learn Python from scratch through interactive lessons, coding examples, quizzes, and an AI tutor assistant.',
+      created_at: '2026-05-10T17:47:10.972982'
+    }
+  ]
+}
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+[courses page] fetchCoursesWithCurriculum result: { count: 1 }
+ GET /courses 200 in 3.3s (next.js: 645ms, proxy.ts: 511ms, application-code: 2.2s)
+[course page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f"}
+[course page] supabase courses row: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","found":true,"error":null,"rowId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","title":"Python for Beginners"}
+[course page] fetchCourseWithCurriculum: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","found":true,"courseRowId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","moduleCount":1,"lessonCount":4,"lessonIds":["fb4da00e-e275-4d0e-8a1e-54960fad66e3","c39ab842-93ef-4176-b827-c81b0ce5a828","59044b62-9e67-436c-ab05-51bd08309f97","9ea3048e-44a0-4727-a57d-37b34c73b946"]}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 3.1s (next.js: 525ms, proxy.ts: 328ms, application-code: 2.3s)
+[lesson page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","lessonId":"fb4da00e-e275-4d0e-8a1e-54960fad66e3"}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 4.2s (next.js: 1737ms, proxy.ts: 306ms, application-code: 2.1s)
+[lesson page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","lessonId":"c39ab842-93ef-4176-b827-c81b0ce5a828"}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/c39ab842-93ef-4176-b827-c81b0ce5a828 200 in 2.7s (next.js: 50ms, proxy.ts: 522ms, application-code: 2.1s)
+[lesson page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","lessonId":"59044b62-9e67-436c-ab05-51bd08309f97"}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/59044b62-9e67-436c-ab05-51bd08309f97 200 in 3.3s (next.js: 42ms, proxy.ts: 453ms, application-code: 2.9s)
+[lesson page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","lessonId":"9ea3048e-44a0-4727-a57d-37b34c73b946"}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/9ea3048e-44a0-4727-a57d-37b34c73b946 200 in 3.2s (next.js: 64ms, proxy.ts: 401ms, application-code: 2.8s)
+[lesson page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","lessonId":"59044b62-9e67-436c-ab05-51bd08309f97"}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/59044b62-9e67-436c-ab05-51bd08309f97 200 in 3.0s (next.js: 34ms, proxy.ts: 495ms, application-code: 2.5s)
+[course page] route params: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f"}
+[course page] supabase courses row: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","found":true,"error":null,"rowId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","title":"Python for Beginners"}
+[course page] fetchCourseWithCurriculum: {"courseId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","found":true,"courseRowId":"a221a03a-0d19-4b87-bc7b-59be5a26738f","moduleCount":1,"lessonCount":4,"lessonIds":["fb4da00e-e275-4d0e-8a1e-54960fad66e3","c39ab842-93ef-4176-b827-c81b0ce5a828","59044b62-9e67-436c-ab05-51bd08309f97","9ea3048e-44a0-4727-a57d-37b34c73b946"]}
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 2.2s (next.js: 30ms, proxy.ts: 316ms, application-code: 1840ms)
+[courses page] supabase.from('courses').select('*'): {
+  count: 1,
+  error: null,
+  data: [
+    {
+      id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+      title: 'Python for Beginners',
+      description: 'Learn Python from scratch through interactive lessons, coding examples, quizzes, and an AI tutor assistant.',
+      created_at: '2026-05-10T17:47:10.972982'
+    }
+  ]
+}
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+[courses page] fetchCoursesWithCurriculum result: { count: 1 }
+ GET /courses 200 in 2.3s (next.js: 10ms, proxy.ts: 474ms, application-code: 1787ms)
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+ GET /dashboard 200 in 2.3s (next.js: 257ms, proxy.ts: 341ms, application-code: 1706ms)
+ GET /progress 200 in 735ms (next.js: 98ms, proxy.ts: 532ms, application-code: 106ms)
+ GET /settings 200 in 524ms (next.js: 89ms, proxy.ts: 364ms, application-code: 72ms)
+ GET /login 200 in 99ms (next.js: 11ms, proxy.ts: 13ms, application-code: 75ms)
+ GET /login 200 in 97ms (next.js: 14ms, proxy.ts: 28ms, application-code: 56ms)
+ GET /signup 200 in 124ms (next.js: 64ms, proxy.ts: 12ms, application-code: 48ms)
+ GET /login 200 in 66ms (next.js: 8ms, proxy.ts: 11ms, application-code: 47ms)
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+ GET /dashboard 200 in 2.1s (next.js: 12ms, proxy.ts: 501ms, application-code: 1609ms)
+ GET /dashboard 200 in 2.1s (next.js: 92ms, proxy.ts: 506ms, application-code: 1532ms)
+ GET /settings 200 in 720ms (next.js: 12ms, proxy.ts: 639ms, application-code: 69ms)
+ GET /login 200 in 140ms (next.js: 13ms, proxy.ts: 22ms, application-code: 105ms)
+ GET /login 200 in 140ms (next.js: 59ms, proxy.ts: 23ms, application-code: 57ms)
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+[fetchCoursesWithCurriculum] raw rows: 1 [
+  {
+    id: 'a221a03a-0d19-4b87-bc7b-59be5a26738f',
+    title: 'Python for Beginners'
+  }
+]
+ GET /dashboard 200 in 2.0s (next.js: 10ms, proxy.ts: 613ms, application-code: 1400ms)
+ GET /dashboard 200 in 2.1s (next.js: 9ms, proxy.ts: 499ms, application-code: 1595ms)
+✓ Compiled in 276ms
+✓ Compiled in 3.2s
+✓ Compiled in 699ms
+✓ Compiled in 298ms
+✓ Compiled in 368ms
+✓ Compiled in 629ms
+✓ Compiled in 2.9s
+✓ Compiled in 316ms
+✓ Compiled in 236ms
+✓ Compiled in 1520ms
+✓ Compiled in 379ms
+✓ Compiled in 366ms
+✓ Compiled in 7.3s
+ GET /login?redirect=%2Fdashboard 200 in 2.5s (next.js: 592ms, proxy.ts: 44ms, application-code: 1851ms)
+ GET /login?redirect=%2Fcourses 200 in 159ms (next.js: 9ms, proxy.ts: 11ms, application-code: 138ms)
+ GET /my-courses 200 in 4.2s (next.js: 2.7s, proxy.ts: 39ms, application-code: 1487ms)
+ GET / 200 in 1408ms (next.js: 30ms, proxy.ts: 1282ms, application-code: 96ms)
+ GET /courses 200 in 3.2s (next.js: 185ms, proxy.ts: 1715ms, application-code: 1272ms)
+ GET /my-courses 200 in 1256ms (next.js: 6ms, proxy.ts: 586ms, application-code: 664ms)
+ GET /courses 200 in 2.6s (next.js: 7ms, proxy.ts: 1423ms, application-code: 1153ms)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 3.3s (next.js: 215ms, proxy.ts: 746ms, application-code: 2.3s)
+ POST /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f 200 in 3.7s (next.js: 23ms, proxy.ts: 685ms, application-code: 3.0s)
+  └─ ƒ <inline action>({"reason":{"count":184,"fork":false},"status":"fulfilled","value":"/UmHQY4/6WreoaA7Hz2lU5ROuiIi1udS+bQnDcKw1+nSgnr3FXX/8Hc7+uRjPMGSendI5PcXMUJ+TrArFjd6772oKAw6gVadTZrk3XVsJPpXP8c5UR6ti2W42zkDnkXDiVByt7Eaw0JulFRoPBrO3TLuZBsL3iNISPBo9MM7fsXto//TfHfsJMZ8"}) in 878ms app/(dashboard)/courses/[courseId]/page.tsx
+ GET /my-courses 200 in 2.8s (next.js: 6ms, proxy.ts: 313ms, application-code: 2.4s)
+ GET /progress 200 in 810ms (next.js: 130ms, proxy.ts: 620ms, application-code: 60ms)
+ GET /settings 200 in 805ms (next.js: 122ms, proxy.ts: 614ms, application-code: 68ms)
+ GET /dashboard 200 in 3.1s (next.js: 160ms, proxy.ts: 754ms, application-code: 2.2s)
+ GET /dashboard 200 in 3.0s (next.js: 6ms, proxy.ts: 711ms, application-code: 2.3s)
+ GET /dashboard 200 in 2.9s (next.js: 5ms, proxy.ts: 971ms, application-code: 1912ms)
+ GET /dashboard 200 in 2.7s (next.js: 6ms, proxy.ts: 719ms, application-code: 1937ms)
+ GET /courses 200 in 1929ms (next.js: 4ms, proxy.ts: 727ms, application-code: 1198ms)
+ GET / 200 in 757ms (next.js: 5ms, proxy.ts: 712ms, application-code: 41ms)
+ GET / 200 in 341ms (next.js: 15ms, proxy.ts: 311ms, application-code: 15ms)
+ GET / 200 in 369ms (next.js: 5ms, proxy.ts: 357ms, application-code: 8ms)
+ GET /dashboard 200 in 2.6s (next.js: 10ms, proxy.ts: 608ms, application-code: 1994ms)
+ GET / 200 in 1217ms (next.js: 102ms, proxy.ts: 903ms, application-code: 212ms)
+ GET /dashboard 200 in 2.9s (next.js: 62ms, proxy.ts: 759ms, application-code: 2.1s)
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 3.7s (next.js: 196ms, proxy.ts: 602ms, application-code: 2.9s)
+ POST /api/chat 500 in 2.9s (next.js: 155ms, proxy.ts: 439ms, application-code: 2.3s)
+ POST /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 3.4s (next.js: 16ms, proxy.ts: 716ms, application-code: 2.6s)
+  └─ ƒ <inline action>({"reason":{"count":236,"fork":false},"status":"fulfilled","value":"qNV7hQ3p8QqLXszUed4Pas59rm331RHJIBy6vHyp2KpJkbyJhdLl63FQuqEi1bCiyylnrZPKewiTDLKWm/mAAyuSKMaZESRDerCvOphY9buNlShDi8QE1nnOF2U5HybPH45kQmNzVcb2WU0pq7j2GLhv3QhUWmnwUhtLpJtV488eFCUPFMoYkVX7zK56yYcCy2/KXc6SE6eiqEyr4LiOQP+lP4HUWqyJ2wbL4iORpF31"}) in 604ms app/(dashboard)/courses/[courseId]/lessons/[lessonId]/page.tsx
+ POST /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/fb4da00e-e275-4d0e-8a1e-54960fad66e3 200 in 3.4s (next.js: 26ms, proxy.ts: 758ms, application-code: 2.6s)
+  └─ ƒ <inline action>({"reason":{"count":236,"fork":false},"status":"fulfilled","value":"qNV7hQ3p8QqLXszUed4Pas59rm331RHJIBy6vHyp2KpJkbyJhdLl63FQuqEi1bCiyylnrZPKewiTDLKWm/mAAyuSKMaZESRDerCvOphY9buNlShDi8QE1nnOF2U5HybPH45kQmNzVcb2WU0pq7j2GLhv3QhUWmnwUhtLpJtV488eFCUPFMoYkVX7zK56yYcCy2/KXc6SE6eiqEyr4LiOQP+lP4HUWqyJ2wbL4iORpF31"}) in 600ms app/(dashboard)/courses/[courseId]/lessons/[lessonId]/page.tsx
+ GET /courses/a221a03a-0d19-4b87-bc7b-59be5a26738f/lessons/c39ab842-93ef-4176-b827-c81b0ce5a828 200 in 2.7s (next.js: 35ms, proxy.ts: 624ms, application-code: 2.1s)
+ GET /progress 200 in 819ms (next.js: 15ms, proxy.ts: 772ms, application-code: 32ms)

@@ -1,0 +1,352 @@
+import { createClient } from '@/lib/supabase/client'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { normalizeLessonFields } from '@/lib/lesson-display'
+import type {
+  Course,
+  Module,
+  Lesson,
+  CourseWithModules,
+  ModuleWithLessons,
+  LessonWithProgress,
+} from '@/lib/types'
+
+export const COURSE_CURRICULUM_SELECT = `
+  *,
+  modules (
+    *,
+    lessons (*)
+  )
+`
+
+type RawModule = Module & { lessons?: Lesson[] }
+type RawCourse = Course & { modules?: RawModule[] }
+
+function safeString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback
+}
+
+function safeNumber(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function normalizeCourse(course: Course): Course {
+  const id =
+    typeof course.id === 'string' && course.id.trim()
+      ? course.id.trim()
+      : typeof (course as { course_id?: unknown }).course_id === 'string' &&
+          (course as { course_id: string }).course_id.trim()
+        ? (course as { course_id: string }).course_id.trim()
+        : course.id
+
+  return {
+    ...course,
+    id,
+    title: safeString(course.title, 'Untitled course'),
+    description: safeString(course.description, ''),
+    instructor: safeString(course.instructor, ''),
+    duration: safeString(course.duration, 'Self-paced'),
+    level:
+      course.level === 'Beginner' ||
+      course.level === 'Intermediate' ||
+      course.level === 'Advanced'
+        ? course.level
+        : 'Beginner',
+    image_url: course.image_url ?? null,
+    is_published: Boolean(course.is_published),
+  }
+}
+
+function normalizeModule(module: RawModule): RawModule {
+  return {
+    ...module,
+    title: safeString(module.title, 'Untitled module'),
+    order_index: safeNumber(module.order_index),
+    lessons: Array.isArray(module.lessons) ? module.lessons.filter(Boolean) : [],
+  }
+}
+
+function sortByOrderIndex<T extends { order_index?: number }>(items: T[]): T[] {
+  return [...items].sort(
+    (a, b) => safeNumber(a.order_index) - safeNumber(b.order_index)
+  )
+}
+
+export function buildCourseWithModules(
+  course: Course,
+  rawModules: RawModule[],
+  progressMap: Map<string, boolean> = new Map()
+): CourseWithModules {
+  const modules: ModuleWithLessons[] = sortByOrderIndex(
+    rawModules.filter(Boolean).map(normalizeModule)
+  ).map((module) => ({
+    ...module,
+    lessons: sortByOrderIndex(module.lessons ?? []).map(
+      (lesson): LessonWithProgress => ({
+        ...lesson,
+        title: safeString(lesson.title, 'Untitled lesson'),
+        order_index: safeNumber(lesson.order_index),
+        ...normalizeLessonFields(lesson),
+        completed: progressMap.get(lesson.id) ?? false,
+      })
+    ),
+  }))
+
+  const totalLessons = modules.reduce((sum, m) => sum + m.lessons.length, 0)
+  const completedLessons = modules.reduce(
+    (sum, m) => sum + m.lessons.filter((l) => l.completed).length,
+    0
+  )
+
+  return {
+    ...normalizeCourse(course),
+    modules,
+    total_lessons: totalLessons,
+    completed_lessons: completedLessons,
+    progress:
+      totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+  }
+}
+
+export function buildCourseWithModulesFromRows(
+  course: Course,
+  modules: Module[],
+  lessons: Lesson[],
+  progressMap: Map<string, boolean> = new Map()
+): CourseWithModules {
+  const nestedModules: RawModule[] = sortByOrderIndex(modules).map((module) => ({
+    ...module,
+    lessons: sortByOrderIndex(
+      lessons.filter((lesson) => lesson.module_id === module.id)
+    ),
+  }))
+
+  return buildCourseWithModules(course, nestedModules, progressMap)
+}
+
+export async function fetchLessonProgressMap(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<Map<string, boolean>> {
+  const { data: progress, error } = await supabase
+    .from('lesson_progress')
+    .select('lesson_id, completed')
+    .eq('user_id', userId)
+
+  if (error) {
+    console.error('Error fetching lesson progress:', error)
+    return new Map()
+  }
+
+  return new Map(
+    progress?.map((p) => [p.lesson_id, Boolean(p.completed)]) ?? []
+  )
+}
+
+function curriculumQuery(supabase: SupabaseClient) {
+  return supabase
+    .from('courses')
+    .select(COURSE_CURRICULUM_SELECT)
+    .order('order_index', { foreignTable: 'modules', ascending: true })
+    .order('order_index', { foreignTable: 'modules.lessons', ascending: true })
+}
+
+export async function fetchCoursesWithCurriculum(
+  supabase: SupabaseClient,
+  options?: { userId?: string }
+): Promise<CourseWithModules[]> {
+  const { data: courses, error } = await curriculumQuery(supabase).order(
+    'created_at',
+    { ascending: false }
+  )
+
+  if (error) {
+    console.error('[fetchCoursesWithCurriculum] error:', error.message, error)
+    return []
+  }
+
+  const progressMap = options?.userId
+    ? await fetchLessonProgressMap(supabase, options.userId)
+    : new Map<string, boolean>()
+
+  return (courses as RawCourse[] | null)?.map((course) =>
+    buildCourseWithModules(course, course.modules ?? [], progressMap)
+  ) ?? []
+}
+
+export async function fetchCourseWithCurriculum(
+  supabase: SupabaseClient,
+  courseId: string,
+  options?: { userId?: string }
+): Promise<CourseWithModules | null> {
+  const { data: course, error: courseError } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('id', courseId)
+    .maybeSingle()
+
+  if (courseError) {
+    console.error('[fetchCourseWithCurriculum] course error:', courseError.message, {
+      courseId,
+    })
+    return null
+  }
+
+  if (!course) {
+    return null
+  }
+
+  const { data: modules, error: modulesError } = await supabase
+    .from('modules')
+    .select('*')
+    .eq('course_id', courseId)
+    .order('order_index', { ascending: true })
+
+  if (modulesError) {
+    console.error('[fetchCourseWithCurriculum] modules error:', modulesError.message, {
+      courseId,
+    })
+  }
+
+  const moduleIds = (modules ?? []).map((m) => m.id)
+  let lessons: Lesson[] = []
+
+  if (moduleIds.length > 0) {
+    const { data: lessonRows, error: lessonsError } = await supabase
+      .from('lessons')
+      .select('*')
+      .in('module_id', moduleIds)
+      .order('order_index', { ascending: true })
+
+    if (lessonsError) {
+      console.error('[fetchCourseWithCurriculum] lessons error:', lessonsError.message, {
+        courseId,
+        moduleIds,
+      })
+    } else {
+      lessons = lessonRows ?? []
+    }
+  }
+
+  const progressMap = options?.userId
+    ? await fetchLessonProgressMap(supabase, options.userId)
+    : new Map<string, boolean>()
+
+  return buildCourseWithModulesFromRows(course, modules ?? [], lessons, progressMap)
+}
+
+export async function lessonBelongsToCourse(
+  supabase: SupabaseClient,
+  lesson: Pick<Lesson, 'module_id'>,
+  courseId: string
+): Promise<boolean> {
+  const { data: module, error } = await supabase
+    .from('modules')
+    .select('course_id')
+    .eq('id', lesson.module_id)
+    .single()
+
+  if (error || !module) {
+    return false
+  }
+
+  return module.course_id === courseId
+}
+
+export function findLessonInCourse(
+  course: CourseWithModules,
+  lessonId: string
+): LessonWithProgress | null {
+  for (const courseModule of course.modules) {
+    const lesson = courseModule.lessons.find((l) => l.id === lessonId)
+    if (lesson) return lesson
+  }
+  return null
+}
+
+// Fetch all courses (without progress - for non-authenticated views)
+export async function getAllCourses(): Promise<Course[]> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('courses')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching courses:', error)
+    return []
+  }
+
+  return data || []
+}
+
+// Fetch courses with user progress
+export async function getCoursesWithProgress(
+  userId: string
+): Promise<CourseWithModules[]> {
+  const supabase = createClient()
+  return fetchCoursesWithCurriculum(supabase, { userId })
+}
+
+// Fetch a single course with modules and lessons
+export async function getCourseById(
+  courseId: string,
+  userId?: string
+): Promise<CourseWithModules | null> {
+  const supabase = createClient()
+  return fetchCourseWithCurriculum(supabase, courseId, { userId })
+}
+
+export async function fetchLessonById(
+  supabase: SupabaseClient,
+  lessonId: string
+): Promise<Lesson | null> {
+  const { data, error } = await supabase
+    .from('lessons')
+    .select('*')
+    .eq('id', lessonId)
+    .single()
+
+  if (error) {
+    console.error('Error fetching lesson:', error)
+    return null
+  }
+
+  return data
+}
+
+// Fetch a single lesson with its content
+export async function getLessonById(lessonId: string): Promise<Lesson | null> {
+  return fetchLessonById(createClient(), lessonId)
+}
+
+// Get module by lesson ID (useful for navigation)
+export async function getModuleByLessonId(
+  lessonId: string
+): Promise<Module | null> {
+  const supabase = createClient()
+
+  const { data: lesson, error } = await supabase
+    .from('lessons')
+    .select('module_id')
+    .eq('id', lessonId)
+    .single()
+
+  if (error) {
+    console.error('Error fetching lesson module:', error)
+    return null
+  }
+
+  const { data: module, error: moduleError } = await supabase
+    .from('modules')
+    .select('*')
+    .eq('id', lesson.module_id)
+    .single()
+
+  if (moduleError) {
+    console.error('Error fetching module:', moduleError)
+    return null
+  }
+
+  return module
+}
