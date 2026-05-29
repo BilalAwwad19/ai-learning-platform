@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion"
 import { BookOpen, GraduationCap, Sparkles } from "lucide-react"
 
+import { GUIDED_STEP_FADE_DURATION_S, guidedStepEase } from "@/lib/guided-step-transition"
 import { courseProgressPercent } from "@/lib/learning-progress-metrics"
 import { cn } from "@/lib/utils"
 
@@ -98,7 +99,7 @@ export function LearningProgressStrip({
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: GUIDED_STEP_FADE_DURATION_S, ease: guidedStepEase }}
             className={cn(
               "flex items-center gap-1.5 text-xs font-medium text-primary",
               compact && "justify-center"

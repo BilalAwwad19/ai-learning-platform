@@ -1,6 +1,7 @@
 /**
  * Canonical guided lesson session: one ordered step list for the lesson UI.
  */
+import { getGuidedFlowPhaseLabelForStep } from '@/lib/guided-learning-stages'
 import { normalizeLessonSectionsPipeline, sectionHasBody } from '@/lib/lesson-sections'
 import type { TutorLessonPlanStep } from '@/lib/ai-tutor/types'
 import type { LessonSection, LessonSectionType } from '@/lib/types'
@@ -103,7 +104,5 @@ export function buildGuidedLessonFlowSteps(args: {
 }
 
 export function getGuidedFlowPhaseLabel(step: GuidedFlowStep): string {
-  if (step.kind === 'practice') return 'Practice'
-  if (step.section?.type === 'quiz') return 'Quiz'
-  return 'Learn'
+  return getGuidedFlowPhaseLabelForStep(step)
 }

@@ -70,6 +70,7 @@ import {
   GUIDED_STEP_ENTER_DELAY_S,
   GUIDED_STEP_FADE_DURATION_S,
   GUIDED_STEP_EXIT_DURATION_S,
+  guidedStepContentClassName,
   guidedStepEase,
 } from "@/lib/guided-step-transition"
 import { pickEncouragement } from "@/lib/learning-encouragement"
@@ -1390,7 +1391,7 @@ export const LessonAiLearningMode = forwardRef<
                       },
                     },
                   }}
-                  className="will-change-[opacity,transform]"
+                  className={guidedStepContentClassName}
                 >
                   <GuidedStepPanel
                     step={stepDef}

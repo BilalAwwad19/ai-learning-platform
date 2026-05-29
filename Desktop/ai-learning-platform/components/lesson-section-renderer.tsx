@@ -55,6 +55,7 @@ export function LessonSectionRenderer({
   lessonTitle,
   className,
   variant = "default",
+  contentOnly = false,
 }: {
   section: LessonSection
   index: number
@@ -66,8 +67,11 @@ export function LessonSectionRenderer({
   lessonTitle?: string
   className?: string
   variant?: "default" | "guided"
+  /** When true, parent stage shell renders headers (guided single-step view). */
+  contentOnly?: boolean
 }) {
   const isGuided = variant === "guided"
+  const isGuidedShell = isGuided && contentOnly
   const title = section.title.trim() || section.type
   const cardTitle = sectionLabel(section.type)
   const markdownBody =
@@ -94,35 +98,49 @@ export function LessonSectionRenderer({
       <Card
         className={cn(
           "rounded-2xl border-border/50 bg-card/80 shadow-sm",
-          isGuided && "border-none bg-transparent shadow-none"
+          (isGuided || isGuidedShell) && "border-none bg-transparent shadow-none"
         )}
       >
-        <CardHeader className={cn("pb-3", isGuided && "px-0 pt-0")}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {section.type === "objective" && <Target className="h-4 w-4 text-primary" />}
-              {section.type === "explanation" && <BookOpen className="h-4 w-4 text-primary" />}
-              {section.type === "example" && <Code2 className="h-4 w-4 text-primary" />}
-              {section.type === "key_term" && <Lightbulb className="h-4 w-4 text-primary" />}
-              {section.type === "summary" && <Trophy className="h-4 w-4 text-primary" />}
-              <CardTitle className={cn("text-base", isGuided && "text-xl")}>
-                {cardTitle}
-              </CardTitle>
+        {!isGuidedShell ? (
+          <CardHeader className={cn("pb-3", isGuided && "px-0 pt-0")}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {section.type === "objective" && (
+                  <Target className="h-4 w-4 text-primary" />
+                )}
+                {section.type === "explanation" && (
+                  <BookOpen className="h-4 w-4 text-primary" />
+                )}
+                {section.type === "example" && (
+                  <Code2 className="h-4 w-4 text-primary" />
+                )}
+                {section.type === "key_term" && (
+                  <Lightbulb className="h-4 w-4 text-primary" />
+                )}
+                {section.type === "summary" && (
+                  <Trophy className="h-4 w-4 text-primary" />
+                )}
+                <CardTitle className={cn("text-base", isGuided && "text-xl")}>
+                  {cardTitle}
+                </CardTitle>
+              </div>
+              {completed && !isGuided ? (
+                <span className="inline-flex items-center gap-1 text-xs text-green-600">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Done
+                </span>
+              ) : null}
             </div>
-            {completed && !isGuided ? (
-              <span className="inline-flex items-center gap-1 text-xs text-green-600">
-                <CheckCircle2 className="h-4 w-4" />
-                Done
-              </span>
+            {!isGuided ? (
+              <p className="text-sm text-muted-foreground">
+                Section {index + 1} of {total}
+              </p>
             ) : null}
-          </div>
-          {!isGuided ? (
-            <p className="text-sm text-muted-foreground">
-              Section {index + 1} of {total}
-            </p>
-          ) : null}
-        </CardHeader>
-        <CardContent className={cn("space-y-4", isGuided && "px-0")}>
+          </CardHeader>
+        ) : null}
+        <CardContent
+          className={cn("space-y-4", (isGuided || isGuidedShell) && "px-0 py-0")}
+        >
           {section.type === "key_term" ? (
             <div className="rounded-xl border border-border/60 bg-background/70">
               <button
@@ -166,7 +184,7 @@ export function LessonSectionRenderer({
             <LessonMarkdown content={markdownBody.trim() ? markdownBody : section.content} />
           )}
 
-          {showContinue && !isGuided ? (
+          {showContinue && !isGuided && !isGuidedShell ? (
             <div className="flex justify-end">
               <Button type="button" onClick={onContinue}>
                 Continue

@@ -32,16 +32,26 @@ import {
   type LessonAiLearningModeHandle,
   type LessonLearningProgressSnapshot,
 } from "@/components/lesson-ai-learning-mode"
+import { GuidedLearningStageRail } from "@/components/guided-learning-stage-rail"
+import { GuidedStepStageShell } from "@/components/guided-step-stage-shell"
 import { LearningProgressStrip } from "@/components/learning-progress-strip"
 import { LessonCompletionCelebration } from "@/components/lesson-completion-celebration"
 import { useLessonFocusMode } from "@/components/lesson-focus-mode-provider"
 import { LessonSectionRenderer } from "@/components/lesson-section-renderer"
 import { Button } from "@/components/ui/button"
 import {
+  getGuidedStageConfig,
+  resolveGuidedLearningStage,
+} from "@/lib/guided-learning-stages"
+import {
+  GUIDED_STEP_CONTENT_MIN_HEIGHT,
   GUIDED_STEP_TRANSITION_LOCK_MS,
   getGuidedStepVariants,
+  guidedMicroFadeUp,
+  guidedNavOverlayTransition,
+  guidedPracticeLayerExitTransition,
   guidedPracticeLayerTransition,
-  guidedStepEase,
+  guidedStepContentClassName,
   type GuidedStepDirection,
 } from "@/lib/guided-step-transition"
 import {
@@ -121,6 +131,7 @@ export function GuidedLessonFlow({
   } = useLessonFocusMode()
 
   const tutorRef = useRef<LessonAiLearningModeHandle | null>(null)
+  const mainScrollRef = useRef<HTMLElement | null>(null)
   const stepTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const encouragementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -269,6 +280,19 @@ export function GuidedLessonFlow({
     [showEncouragement]
   )
 
+  const scrollContentToStepStart = useCallback(() => {
+    const main = mainScrollRef.current
+    if (!main) return
+    const anchor = main.querySelector<HTMLElement>("[data-guided-step-anchor]")
+    if (!anchor) return
+    const mainRect = main.getBoundingClientRect()
+    const anchorRect = anchor.getBoundingClientRect()
+    const targetTop = anchorRect.top - mainRect.top + main.scrollTop - 8
+    if (Math.abs(main.scrollTop - targetTop) > 32) {
+      main.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" })
+    }
+  }, [])
+
   const beginStepTransition = useCallback(
     (direction: GuidedStepDirection, applyIndexChange: () => void) => {
       if (isStepTransitioning) return
@@ -281,23 +305,16 @@ export function GuidedLessonFlow({
       stepTransitionTimerRef.current = setTimeout(() => {
         setIsStepTransitioning(false)
         stepTransitionTimerRef.current = null
+        scrollContentToStepStart()
       }, GUIDED_STEP_TRANSITION_LOCK_MS)
     },
-    [isStepTransitioning]
+    [isStepTransitioning, scrollContentToStepStart]
   )
 
   const goNext = useCallback(() => {
     const prevPercent =
       totalSteps > 0
-        ? Math.round(
-            (countCompletedFlowSteps({
-              completedThroughIndex,
-              currentIndex: currentStepIndex,
-              totalSteps,
-            }) /
-              totalSteps) *
-              100
-          )
+        ? Math.round((countCompletedFlowSteps(progressInputs) / totalSteps) * 100)
         : 0
 
     beginStepTransition(1, () => {
@@ -327,6 +344,7 @@ export function GuidedLessonFlow({
     beginStepTransition,
     completedThroughIndex,
     currentStepIndex,
+    progressInputs,
     totalSteps,
     showEncouragement,
   ])
@@ -346,6 +364,13 @@ export function GuidedLessonFlow({
       setCurrentStepIndex(totalSteps - 1)
     }
   }, [currentStepIndex, totalSteps])
+
+  useEffect(() => {
+    if (!showCompletionCard || !isLessonDone) return
+    const main = mainScrollRef.current
+    if (!main) return
+    main.scrollTo({ top: 0, behavior: "smooth" })
+  }, [showCompletionCard, isLessonDone])
 
   const resolveLessonPassed = useCallback(async () => {
     const clientSnap =
@@ -445,6 +470,19 @@ export function GuidedLessonFlow({
     }
   }
 
+  const isOnPracticeStep = currentStep?.kind === "practice"
+  const currentStage = currentStep
+    ? resolveGuidedLearningStage(currentStep)
+    : "explanation"
+
+  const embeddedTutorFlow = useMemo(() => {
+    if (!isOnPracticeStep || !currentStep?.tutorStep) return undefined
+    return {
+      lockToStepNumber: currentStep.tutorStep.stepNumber,
+      onAdvance: handlePracticeAdvance,
+    }
+  }, [isOnPracticeStep, currentStep, handlePracticeAdvance])
+
   if (!flowHydrated) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -474,20 +512,14 @@ export function GuidedLessonFlow({
   const isSummaryStep = currentStep.section?.type === "summary"
   const showContinue = currentStep.kind === "teach" && !isLastStep
   const immersiveFocus = isFocusModeHydrated && isFocusMode
-  const isOnPracticeStep = currentStep.kind === "practice"
 
-  const stepMotionVariants = useMemo(
-    () => getGuidedStepVariants(stepDirection),
-    [stepDirection]
-  )
+  const nextFlowStep =
+    currentStepIndex < totalSteps - 1 ? flowSteps[currentStepIndex + 1] : null
+  const continueLabel = nextFlowStep
+    ? `Continue to ${getGuidedStageConfig(resolveGuidedLearningStage(nextFlowStep)).label}`
+    : "Continue"
 
-  const embeddedTutorFlow = useMemo(() => {
-    if (!isOnPracticeStep || !currentStep.tutorStep) return undefined
-    return {
-      lockToStepNumber: currentStep.tutorStep.stepNumber,
-      onAdvance: handlePracticeAdvance,
-    }
-  }, [isOnPracticeStep, currentStep, handlePracticeAdvance])
+  const stepMotionVariants = getGuidedStepVariants(stepDirection)
 
   const progressStrip = (
     <LearningProgressStrip
@@ -498,6 +530,16 @@ export function GuidedLessonFlow({
       courseTotalLessons={courseTotalLessons}
       encouragement={encouragementMessage}
       compact={immersiveFocus}
+    />
+  )
+
+  const stageRail = (
+    <GuidedLearningStageRail
+      flowSteps={flowSteps}
+      currentStepIndex={currentStepIndex}
+      completedThroughIndex={completedThroughIndex}
+      compact={immersiveFocus}
+      className="mt-3"
     />
   )
 
@@ -543,14 +585,18 @@ export function GuidedLessonFlow({
         </>
       ) : null}
 
-      {isLessonNavigating ? (
-        <div
-          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[1px]"
-          aria-hidden
-        >
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {isLessonNavigating ? (
+          <motion.div
+            key="lesson-nav-overlay"
+            className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[1px]"
+            aria-hidden
+            {...guidedNavOverlayTransition}
+          >
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {immersiveFocus ? focusModeToggle : null}
 
@@ -569,7 +615,10 @@ export function GuidedLessonFlow({
           )}
         >
           {immersiveFocus ? (
-            <div className="mx-auto w-full max-w-3xl">{progressStrip}</div>
+            <div className="mx-auto w-full max-w-3xl">
+              {progressStrip}
+              {stageRail}
+            </div>
           ) : (
             <>
               <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 md:px-6">
@@ -599,32 +648,47 @@ export function GuidedLessonFlow({
               </div>
               <div className="mx-auto w-full max-w-3xl px-4 pb-3 md:px-6">
                 {progressStrip}
-                <p className="mt-2 truncate text-center text-xs text-muted-foreground">
-                  {currentStep.label}
-                </p>
+                {stageRail}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.p
+                    key={currentStep.id}
+                    className="mt-2 truncate text-center text-xs text-muted-foreground"
+                    {...guidedMicroFadeUp}
+                  >
+                    {currentStep.label}
+                  </motion.p>
+                </AnimatePresence>
               </div>
             </>
           )}
         </header>
 
         <main
+          ref={mainScrollRef}
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain",
+            "min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain scroll-smooth",
             immersiveFocus && "rounded-t-2xl bg-background/98 shadow-sm"
           )}
         >
           <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:py-8">
-            {showCompletionCard && isLessonDone ? (
-              <LessonCompletionCelebration
-                open
-                lessonTitle={lessonTitle}
-                masteryPercent={displayMastery ?? 100}
-                onDismiss={() => setShowCompletionCard(false)}
-                className="mb-6"
-              />
-            ) : null}
+            <AnimatePresence initial={false}>
+              {showCompletionCard && isLessonDone ? (
+                <LessonCompletionCelebration
+                  key="lesson-complete"
+                  open
+                  lessonTitle={lessonTitle}
+                  masteryPercent={displayMastery ?? 100}
+                  onDismiss={() => setShowCompletionCard(false)}
+                  className="mb-6"
+                />
+              ) : null}
+            </AnimatePresence>
 
-            <div className="relative min-h-[min(52vh,30rem)]">
+            <div
+              className="relative"
+              style={{ minHeight: GUIDED_STEP_CONTENT_MIN_HEIGHT }}
+              data-guided-step-anchor
+            >
               <AnimatePresence mode="wait" initial={false}>
                 {currentStep.kind === "teach" && currentStep.section ? (
                   <motion.div
@@ -633,20 +697,28 @@ export function GuidedLessonFlow({
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    className="w-full will-change-[opacity,transform]"
+                    className={guidedStepContentClassName}
                   >
-                    <LessonSectionRenderer
-                      section={currentStep.section}
-                      index={currentStepIndex}
-                      total={totalSteps}
-                      completed={currentStepIndex <= completedThroughIndex}
-                      explanationText={
-                        lessonSections.find((s) => s.type === "explanation")
-                          ?.content
-                      }
-                      lessonTitle={lessonTitle}
-                      variant="guided"
-                    />
+                    <GuidedStepStageShell
+                      stage={currentStage}
+                      flowStep={currentStep}
+                      stepIndex={currentStepIndex}
+                      totalSteps={totalSteps}
+                    >
+                      <LessonSectionRenderer
+                        section={currentStep.section}
+                        index={currentStepIndex}
+                        total={totalSteps}
+                        completed={currentStepIndex <= completedThroughIndex}
+                        explanationText={
+                          lessonSections.find((s) => s.type === "explanation")
+                            ?.content
+                        }
+                        lessonTitle={lessonTitle}
+                        variant="guided"
+                        contentOnly
+                      />
+                    </GuidedStepStageShell>
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -667,10 +739,7 @@ export function GuidedLessonFlow({
                   transition={
                     isOnPracticeStep
                       ? guidedPracticeLayerTransition
-                      : {
-                          opacity: { duration: 0.18, ease: guidedStepEase },
-                          y: { duration: 0.18, ease: guidedStepEase },
-                        }
+                      : guidedPracticeLayerExitTransition
                   }
                   className={cn(
                     "w-full",
@@ -679,23 +748,32 @@ export function GuidedLessonFlow({
                   )}
                   aria-hidden={!isOnPracticeStep}
                 >
-                  <LessonAiLearningMode
-                    ref={tutorRef}
-                    userId={userId}
-                    lessonId={lessonId}
-                    lessonTitle={lessonTitle}
-                    steps={tutorSteps}
-                    tutorBootstrap={tutorBootstrap}
-                    aiTutorEnabled={aiTutorEnabled}
-                    guidedHasContent={guidedHasContent}
-                    nextLessonHref={nextLessonHref}
-                    className="min-h-0"
-                    isFocusMode={immersiveFocus}
-                    hideFocusModeToggle
-                    embeddedFlow={embeddedTutorFlow}
-                    suppressSessionChrome
-                    onLearningProgressChange={handleTutorProgressChange}
-                  />
+                  <GuidedStepStageShell
+                    stage={currentStage}
+                    flowStep={currentStep}
+                    stepIndex={currentStepIndex}
+                    totalSteps={totalSteps}
+                    scrollable={false}
+                    showChrome={isOnPracticeStep}
+                  >
+                    <LessonAiLearningMode
+                      ref={tutorRef}
+                      userId={userId}
+                      lessonId={lessonId}
+                      lessonTitle={lessonTitle}
+                      steps={tutorSteps}
+                      tutorBootstrap={tutorBootstrap}
+                      aiTutorEnabled={aiTutorEnabled}
+                      guidedHasContent={guidedHasContent}
+                      nextLessonHref={nextLessonHref}
+                      className="min-h-0"
+                      isFocusMode={immersiveFocus}
+                      hideFocusModeToggle
+                      embeddedFlow={embeddedTutorFlow}
+                      suppressSessionChrome
+                      onLearningProgressChange={handleTutorProgressChange}
+                    />
+                  </GuidedStepStageShell>
                 </motion.div>
               ) : null}
             </div>
@@ -785,9 +863,10 @@ export function GuidedLessonFlow({
                   size="sm"
                   disabled={isStepTransitioning}
                   onClick={goNext}
+                  className="max-w-[min(100%,14rem)] sm:max-w-none"
                 >
-                  Continue
-                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                  <span className="truncate">{continueLabel}</span>
+                  <ArrowRight className="ml-1.5 h-4 w-4 shrink-0" />
                 </Button>
               ) : isLastStep && nextLessonHref ? (
                 <Button

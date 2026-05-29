@@ -4,6 +4,10 @@ import { AnimatePresence, motion } from "framer-motion"
 import { CheckCircle2, Trophy } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  GUIDED_STEP_FADE_DURATION_S,
+  guidedStepEase,
+} from "@/lib/guided-step-transition"
 import { cn } from "@/lib/utils"
 
 export type LessonCompletionCelebrationProps = {
@@ -26,10 +30,13 @@ export function LessonCompletionCelebration({
       {open ? (
         <motion.div
           role="status"
-          initial={{ opacity: 0, y: 12, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 8, scale: 0.98 }}
-          transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 6 }}
+          transition={{
+            duration: GUIDED_STEP_FADE_DURATION_S,
+            ease: guidedStepEase,
+          }}
           className={cn(
             "rounded-xl border border-primary/25 bg-gradient-to-b from-primary/10 via-background to-background p-4 shadow-sm",
             className
