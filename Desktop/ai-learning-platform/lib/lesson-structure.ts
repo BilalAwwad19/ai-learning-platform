@@ -4,6 +4,7 @@
  */
 import {
   GUIDED_NO_NEW_CONCEPTS_RULE,
+  normalizeConceptToken,
   repairLessonConceptCoverage,
   scanLessonConceptCoverage,
 } from '@/lib/lesson-concepts'

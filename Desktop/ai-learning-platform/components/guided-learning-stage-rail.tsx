@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils"
 type Props = {
   flowSteps: GuidedFlowStep[]
   currentStepIndex: number
-  completedThroughIndex: number
   compact?: boolean
   className?: string
 }
@@ -21,7 +20,6 @@ type Props = {
 export function GuidedLearningStageRail({
   flowSteps,
   currentStepIndex,
-  completedThroughIndex,
   compact = false,
   className,
 }: Props) {
@@ -48,9 +46,6 @@ export function GuidedLearningStageRail({
         {segments.map((segment, index) => {
           const config = getGuidedStageConfig(segment.stage)
           const isActive = index === activeSegmentIndex
-          const isComplete =
-            currentStepIndex > segment.firstStepIndex ||
-            (isActive && currentStepIndex <= completedThroughIndex)
           const isPast = index < activeSegmentIndex
 
           return (
@@ -75,7 +70,7 @@ export function GuidedLearningStageRail({
                   )}
                   aria-current={isActive ? "step" : undefined}
                 >
-                  {isPast || (isComplete && !isActive) ? (
+                  {isPast ? (
                     <Check className="h-3 w-3" aria-hidden />
                   ) : (
                     <span

@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getPostLoginPath } from "@/lib/auth-redirect"
+import { ds } from "@/lib/design-system"
 import { signIn, signInWithProvider } from "@/lib/auth"
 import { getUserRole } from "@/lib/profiles"
 import { createClient } from "@/lib/supabase/client"
@@ -67,7 +68,7 @@ function LoginForm() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl">Welcome back</CardTitle>
+        <CardTitle className={ds.typography.pageTitle}>Welcome back</CardTitle>
         <CardDescription>Sign in to continue your learning journey</CardDescription>
       </CardHeader>
       <CardContent>
@@ -76,8 +77,8 @@ function LoginForm() {
             {error}
           </p>
         )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
+        <form onSubmit={handleSubmit} className={ds.spacing.formStack}>
+          <div className={ds.spacing.formField}>
             <Label htmlFor="email">Email</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -93,7 +94,7 @@ function LoginForm() {
               />
             </div>
           </div>
-          <div className="space-y-2">
+          <div className={ds.spacing.formField}>
             <div className="flex items-center justify-between">
               <Label htmlFor="password">Password</Label>
               <Link href="/forgot-password" className="text-xs text-primary hover:underline">

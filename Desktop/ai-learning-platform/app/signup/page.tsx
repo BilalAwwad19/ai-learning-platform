@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getPostLoginPath } from "@/lib/auth-redirect"
+import { ds } from "@/lib/design-system"
 import { signUp, signInWithProvider } from "@/lib/auth"
 import { getUserRole } from "@/lib/profiles"
 import { createClient } from "@/lib/supabase/client"
@@ -84,7 +85,7 @@ export default function SignupPage() {
       <main className="flex-1 flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Create an account</CardTitle>
+            <CardTitle className={ds.typography.pageTitle}>Create an account</CardTitle>
             <CardDescription>Start your Python learning journey today</CardDescription>
           </CardHeader>
           <CardContent>
@@ -98,8 +99,8 @@ export default function SignupPage() {
                 {message}
               </p>
             )}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
+            <form onSubmit={handleSubmit} className={ds.spacing.formStack}>
+              <div className={ds.spacing.formField}>
                 <Label htmlFor="name">Full Name</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -115,7 +116,7 @@ export default function SignupPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className={ds.spacing.formField}>
                 <Label htmlFor="email">Email</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -131,7 +132,7 @@ export default function SignupPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className={ds.spacing.formField}>
                 <Label htmlFor="password">Password</Label>
                 <PasswordInput
                   id="password"

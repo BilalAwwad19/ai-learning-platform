@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { GraduationCap, ArrowRight, Sparkles, BookOpen, Brain, Trophy } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ds } from "@/lib/design-system"
+import { cn } from "@/lib/utils"
 
 export default function HomePage() {
   return (
@@ -72,31 +74,31 @@ export default function HomePage() {
               Our platform combines cutting-edge AI technology with proven learning methods to help you master Python faster.
             </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            <div className="bg-card p-8 rounded-2xl border border-border">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6">
-                <Brain className="w-6 h-6 text-primary" />
+          <div className={cn("mx-auto grid max-w-5xl md:grid-cols-3", ds.spacing.gridCards)}>
+            <div className={cn(ds.surface.card, ds.spacing.cardBody)}>
+              <div className={cn(ds.surface.iconBoxLg, "mb-6 bg-primary/10")}>
+                <Brain className="size-6 text-primary" />
               </div>
-              <h3 className="text-xl font-semibold mb-3">AI Tutor Support</h3>
-              <p className="text-muted-foreground">
+              <h3 className={cn(ds.typography.sectionTitle, "mb-3 text-xl")}>AI Tutor Support</h3>
+              <p className={ds.typography.description}>
                 Get instant answers to your questions from an AI tutor that understands your learning context.
               </p>
             </div>
-            <div className="bg-card p-8 rounded-2xl border border-border">
-              <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center mb-6">
-                <BookOpen className="w-6 h-6 text-accent" />
+            <div className={cn(ds.surface.card, ds.spacing.cardBody)}>
+              <div className={cn(ds.surface.iconBoxLg, "mb-6 bg-accent/10")}>
+                <BookOpen className="size-6 text-accent" />
               </div>
-              <h3 className="text-xl font-semibold mb-3">Interactive Lessons</h3>
-              <p className="text-muted-foreground">
+              <h3 className={cn(ds.typography.sectionTitle, "mb-3 text-xl")}>Interactive Lessons</h3>
+              <p className={ds.typography.description}>
                 Learn by doing with hands-on exercises, code examples, and real-world projects.
               </p>
             </div>
-            <div className="bg-card p-8 rounded-2xl border border-border">
-              <div className="w-12 h-12 rounded-xl bg-chart-3/10 flex items-center justify-center mb-6">
-                <Trophy className="w-6 h-6 text-chart-3" />
+            <div className={cn(ds.surface.card, ds.spacing.cardBody)}>
+              <div className={cn(ds.surface.iconBoxLg, "mb-6 bg-chart-3/10")}>
+                <Trophy className="size-6 text-chart-3" />
               </div>
-              <h3 className="text-xl font-semibold mb-3">Track Progress</h3>
-              <p className="text-muted-foreground">
+              <h3 className={cn(ds.typography.sectionTitle, "mb-3 text-xl")}>Track Progress</h3>
+              <p className={ds.typography.description}>
                 Monitor your learning journey with detailed analytics and achievement milestones.
               </p>
             </div>
@@ -107,9 +109,9 @@ export default function HomePage() {
       {/* CTA Section */}
       <section className="py-24">
         <div className="container mx-auto px-6">
-          <div className="max-w-4xl mx-auto text-center bg-gradient-to-br from-primary/10 to-accent/10 rounded-3xl p-12 md:p-16 border border-primary/20">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Start Your Journey?</h2>
-            <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
+          <div className={cn("mx-auto max-w-4xl border border-primary/20 bg-gradient-to-br from-primary/10 to-accent/10 p-12 text-center md:p-16", ds.radius.lg)}>
+            <h2 className="mb-4 text-3xl font-bold md:text-4xl">Ready to Start Your Journey?</h2>
+            <p className={cn(ds.typography.description, "mx-auto mb-8 max-w-xl")}>
               Join thousands of learners who are mastering Python with the help of AI. Start your free trial today.
             </p>
             <Button size="lg" asChild>

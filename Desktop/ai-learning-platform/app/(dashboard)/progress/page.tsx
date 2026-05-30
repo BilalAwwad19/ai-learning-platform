@@ -12,9 +12,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProgressBar } from "@/components/progress-bar"
 import { fetchProgressDashboard } from "@/lib/progress-dashboard"
-import { CourseNavigateButton } from "@/components/course-navigate-button"
 import { resolveCourseId } from "@/lib/routes"
+import { CourseNavigateButton } from "@/components/course-navigate-button"
+import { EmptyStateCard } from "@/components/empty-state-card"
+import { SectionHeader } from "@/components/section-header"
 import { DashboardPageShell } from "@/components/dashboard-page-shell"
+import { ds } from "@/lib/design-system"
+import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
 
 export default async function ProgressPage() {
@@ -42,101 +46,92 @@ export default async function ProgressPage() {
       title="Your Progress"
       description="Track your enrolled courses and lesson completion"
       showBack={false}
-      className="space-y-8"
     >
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <TrendingUp className="w-4 h-4" />
+      <div className={cn("grid md:grid-cols-2 lg:grid-cols-4", ds.spacing.grid)}>
+        <Card className="gap-4 py-4">
+          <CardHeader className="pb-0">
+            <CardTitle className={cn(ds.typography.statLabel, "flex items-center gap-2")}>
+              <TrendingUp className="size-4" />
               Current Streak
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{stats.current_streak} days</p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className={ds.typography.stat}>{stats.current_streak} days</p>
+            <p className={cn(ds.typography.caption, "mt-1")}>
               Best: {stats.longest_streak} days
             </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Target className="w-4 h-4" />
+        <Card className="gap-4 py-4">
+          <CardHeader className="pb-0">
+            <CardTitle className={cn(ds.typography.statLabel, "flex items-center gap-2")}>
+              <Target className="size-4" />
               Courses Completed
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">
+            <p className={ds.typography.stat}>
               {stats.completed_courses}/{stats.total_courses}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className={cn(ds.typography.caption, "mt-1")}>
               {stats.in_progress_courses} in progress
             </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Calendar className="w-4 h-4" />
+        <Card className="gap-4 py-4">
+          <CardHeader className="pb-0">
+            <CardTitle className={cn(ds.typography.statLabel, "flex items-center gap-2")}>
+              <Calendar className="size-4" />
               Total Learning Time
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{stats.total_hours_learned}h</p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className={ds.typography.stat}>{stats.total_hours_learned}h</p>
+            <p className={cn(ds.typography.caption, "mt-1")}>
               {stats.lessons_completed_this_week} lessons this week
             </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <BookOpen className="w-4 h-4" />
+        <Card className="gap-4 py-4">
+          <CardHeader className="pb-0">
+            <CardTitle className={cn(ds.typography.statLabel, "flex items-center gap-2")}>
+              <BookOpen className="size-4" />
               Lessons Completed
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{totalLessonsCompleted}</p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className={ds.typography.stat}>{totalLessonsCompleted}</p>
+            <p className={cn(ds.typography.caption, "mt-1")}>
               Across enrolled courses
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold">Enrolled Courses</h2>
-            <p className="text-sm text-muted-foreground">
-              Your progress in each course
-            </p>
-          </div>
-          <Button variant="outline" asChild>
-            <Link href="/courses">Browse Courses</Link>
-          </Button>
-        </div>
+      <section className={ds.spacing.sectionStack}>
+        <SectionHeader
+          title="Enrolled Courses"
+          description="Your progress in each course"
+          actions={
+            <Button variant="outline" asChild>
+              <Link href="/courses">Browse Courses</Link>
+            </Button>
+          }
+        />
 
         {courses.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 flex flex-col items-start gap-4">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                <BookOpen className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <h3 className="font-semibold">No enrollments yet</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Enroll in a course to start tracking your progress here.
-                </p>
-              </div>
+          <EmptyStateCard
+            icon={BookOpen}
+            title="No enrollments yet"
+            description="Enroll in a course to start tracking your progress here."
+            action={
               <Button asChild>
                 <Link href="/courses">Browse Courses</Link>
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className={cn("grid md:grid-cols-2", ds.spacing.grid)}>
             {courses.map((course) => {
               const courseId = resolveCourseId(course)
               if (!courseId) {
@@ -148,25 +143,25 @@ export default async function ProgressPage() {
               const hasStarted = progress > 0
 
               return (
-                <Card key={courseId}>
-                  <CardContent className="p-5 space-y-4">
+                <Card key={courseId} className="gap-4 py-4">
+                  <CardContent className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="font-semibold line-clamp-1">
+                        <h3 className={cn(ds.typography.subsectionTitle, "line-clamp-1")}>
                           {course.title || "Untitled course"}
                         </h3>
-                        <p className="text-sm text-muted-foreground mt-1">
+                        <p className={cn(ds.typography.description, "mt-1")}>
                           {course.completed_lessons ?? 0}/
                           {course.total_lessons ?? 0} lessons completed
                         </p>
                       </div>
-                      <span className="text-sm font-medium text-primary shrink-0">
+                      <span className="shrink-0 text-sm font-medium text-primary tabular-nums">
                         {progress}%
                       </span>
                     </div>
                     <ProgressBar value={progress} showLabel />
                     {!hasStarted && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className={ds.typography.caption}>
                         You have not completed any lessons in this course yet.
                       </p>
                     )}
@@ -229,25 +224,25 @@ export default async function ProgressPage() {
             {achievements.map((achievement) => (
               <div
                 key={achievement.id}
-                className={`p-4 rounded-lg border ${
+                className={cn(
+                  ds.spacing.cardBodyCompact,
+                  ds.radius.md,
+                  "border",
                   achievement.earned
-                    ? "bg-primary/5 border-primary/20"
-                    : "bg-muted/50 border-border opacity-50"
-                }`}
+                    ? "border-primary/20 bg-primary/5"
+                    : "border-border bg-muted/50 opacity-50"
+                )}
               >
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+                <div className={cn(ds.surface.iconBox, "mb-3 rounded-full bg-primary/10")}>
                   <Award
-                    className={`w-5 h-5 ${
-                      achievement.earned
-                        ? "text-primary"
-                        : "text-muted-foreground"
-                    }`}
+                    className={cn(
+                      "size-5",
+                      achievement.earned ? "text-primary" : "text-muted-foreground"
+                    )}
                   />
                 </div>
-                <h4 className="font-medium text-sm">{achievement.title}</h4>
-                <p className="text-xs text-muted-foreground">
-                  {achievement.description}
-                </p>
+                <h4 className={ds.typography.lessonTitle}>{achievement.title}</h4>
+                <p className={ds.typography.caption}>{achievement.description}</p>
               </div>
             ))}
           </div>

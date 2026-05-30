@@ -19,6 +19,7 @@ import { CompleteCourseButton } from "@/components/complete-course-button"
 import { CourseCompletionChecklist } from "@/components/course-completion-checklist"
 import { CourseFinalProjectPanel } from "@/components/final-project/course-final-project-panel"
 import { courseHref, courseResumeHref, getResumeLesson, lessonHref } from "@/lib/routes"
+import { ds } from "@/lib/design-system"
 import { cn } from "@/lib/utils"
 import type {
   CourseCompletionStatus,
@@ -79,22 +80,22 @@ export default function CourseContent({
         { label: title },
       ]}
       maxWidth="5xl"
-      className="space-y-8"
     >
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex flex-col md:flex-row gap-6">
+      <div>
+        <div className="flex flex-col gap-6 md:flex-row">
           <div className="md:w-1/3">
-            <div className="aspect-video rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-              <BookOpen className="w-16 h-16 text-primary/40" />
+            <div className={cn("aspect-video", ds.radius.lg, "flex items-center justify-center bg-gradient-to-br from-primary/20 to-accent/20")}>
+              <BookOpen className="size-16 text-primary/40" />
             </div>
           </div>
 
           <div className="flex-1">
-            <div className="flex items-center gap-2 mb-2">
+            <div className="mb-2 flex items-center gap-2">
               <span
                 className={cn(
-                  "text-xs font-medium px-2 py-1 rounded-full",
+                  ds.typography.caption,
+                  "px-2 py-1 font-medium",
+                  ds.radius.full,
                   level === "Beginner" && "bg-green-100 text-green-600",
                   level === "Intermediate" &&
                     "bg-blue-100 text-blue-600",
@@ -105,11 +106,11 @@ export default function CourseContent({
               </span>
             </div>
 
-            <p className="text-muted-foreground mb-4">
+            <p className={cn(ds.typography.description, "mb-4")}>
               {description}
             </p>
 
-            <div className="flex gap-4 text-sm text-muted-foreground mb-4">
+            <div className={cn("mb-4 flex gap-4", ds.typography.description)}>
               <div className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4" />
                 {duration}
@@ -154,7 +155,6 @@ export default function CourseContent({
         </div>
       </div>
 
-      {/* Modules */}
       <Card>
         <CardHeader>
           <CardTitle>Course Content</CardTitle>
@@ -174,17 +174,17 @@ export default function CourseContent({
               return (
               <div
                 key={module.id}
-                className="border rounded-lg overflow-hidden"
+                className={cn(ds.radius.md, "overflow-hidden border")}
               >
                 <button
                   onClick={() => toggleModule(module.id)}
-                  className="w-full flex justify-between p-4 cursor-pointer rounded-none hover:bg-muted transition-colors duration-200"
+                  className="flex w-full cursor-pointer justify-between rounded-none p-4 transition-colors duration-200 hover:bg-muted"
                 >
                   <div className="text-left">
-                    <h3 className="font-medium">
+                    <h3 className={ds.typography.subsectionTitle}>
                       {i + 1}. {module.title || "Untitled module"}
                     </h3>
-                    <p className="text-xs text-muted-foreground">
+                    <p className={ds.typography.caption}>
                       {completed}/{lessons.length} lessons •{" "}
                       {Math.round(percent)}%
                     </p>

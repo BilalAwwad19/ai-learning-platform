@@ -5,6 +5,7 @@ import { BackButton } from '@/components/back-button'
 import { DashboardBreadcrumbs } from '@/components/dashboard-breadcrumbs'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 import type { BackBreadcrumb } from '@/lib/back-navigation'
+import { ds } from '@/lib/design-system'
 import { cn } from '@/lib/utils'
 
 export type DashboardPageHeaderProps = {
@@ -50,9 +51,9 @@ export function DashboardPageHeader({
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight truncate">{title}</h1>
+          <h1 className={cn(ds.typography.pageTitle, "truncate")}>{title}</h1>
           {description && (
-            <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+            <p className={cn(ds.typography.description, "mt-1")}>
               {description}
             </p>
           )}

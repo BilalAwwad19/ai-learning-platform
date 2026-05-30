@@ -4,9 +4,11 @@ import { resolveCourseId } from "@/lib/routes"
 import Link from "next/link"
 import { BookOpen } from "lucide-react"
 import { CourseCard } from "@/components/course-card"
+import { DashboardPageShell } from "@/components/dashboard-page-shell"
 import { EmptyStateCard } from "@/components/empty-state-card"
 import { Button } from "@/components/ui/button"
-import { DashboardPageShell } from "@/components/dashboard-page-shell"
+import { ds } from "@/lib/design-system"
+import { cn } from "@/lib/utils"
 
 export default async function CoursesPage() {
   const supabase = await createClient()
@@ -36,7 +38,7 @@ export default async function CoursesPage() {
           }
         />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid md:grid-cols-2 xl:grid-cols-3", ds.spacing.gridCards)}>
           {courses.map((course) => {
             const courseId = resolveCourseId(course)
             if (!courseId) {

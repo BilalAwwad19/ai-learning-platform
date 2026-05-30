@@ -44,10 +44,14 @@ import {
   resolveGuidedLearningStage,
 } from "@/lib/guided-learning-stages"
 import {
+  GUIDED_CONTENT_CONTAINER,
+  GUIDED_LAYOUT_MAX_WIDTH,
+  GUIDED_MAIN_VERTICAL_PADDING,
+} from "@/lib/guided-layout"
+import {
   GUIDED_STEP_CONTENT_MIN_HEIGHT,
   GUIDED_STEP_TRANSITION_LOCK_MS,
   getGuidedStepVariants,
-  guidedMicroFadeUp,
   guidedNavOverlayTransition,
   guidedPracticeLayerExitTransition,
   guidedPracticeLayerTransition,
@@ -61,7 +65,6 @@ import {
 import { countCompletedFlowSteps } from "@/lib/learning-progress-metrics"
 import {
   buildGuidedLessonFlowSteps,
-  getGuidedFlowPhaseLabel,
 } from "@/lib/lesson-guided-flow"
 import { courseHref } from "@/lib/routes"
 import {
@@ -173,6 +176,7 @@ export function GuidedLessonFlow({
   )
 
   const currentStep = flowSteps[currentStepIndex]
+  const isOnPracticeStep = currentStep?.kind === "practice"
   const courseUrl = courseHref(courseId)
 
   const progressInputs = useMemo(
@@ -209,10 +213,6 @@ export function GuidedLessonFlow({
     if (saved !== null && totalSteps > 0) {
       setCurrentStepIndex(Math.min(saved, totalSteps - 1))
       setCompletedThroughIndex(Math.max(-1, saved - 1))
-    }
-    const snap = readClientSessionSnapshot(lessonId)
-    if (snap?.masteryScore != null) {
-      setLiveMasteryPercent(snap.masteryScore)
     }
     setFlowHydrated(true)
   }, [lessonId, totalSteps])
@@ -279,6 +279,25 @@ export function GuidedLessonFlow({
     },
     [showEncouragement]
   )
+
+  useEffect(() => {
+    if (!isOnPracticeStep || !flowHydrated || !hasTutorPractice) return
+    let cancelled = false
+    void fetchLessonSessionProgress(lessonId, tutorTotalSteps).then((progress) => {
+      if (cancelled || !progress) return
+      setLiveMasteryPercent(progress.mastery_score ?? 0)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    isOnPracticeStep,
+    flowHydrated,
+    currentStepIndex,
+    lessonId,
+    tutorTotalSteps,
+    hasTutorPractice,
+  ])
 
   const scrollContentToStepStart = useCallback(() => {
     const main = mainScrollRef.current
@@ -373,11 +392,8 @@ export function GuidedLessonFlow({
   }, [showCompletionCard, isLessonDone])
 
   const resolveLessonPassed = useCallback(async () => {
-    const clientSnap =
-      tutorRef.current?.getClientSnapshot() ?? readClientSessionSnapshot(lessonId)
-    const clientMastery = clientSnap?.masteryScore ?? liveMasteryPercent ?? 0
     const progress = await fetchLessonSessionProgress(lessonId, tutorTotalSteps)
-    const mastery = progress?.mastery_score ?? clientMastery
+    const mastery = progress?.mastery_score ?? liveMasteryPercent ?? 0
     const tutorCompleted = progress?.completed ?? false
     const reachedSummary =
       summaryFlowIndex >= 0 &&
@@ -470,11 +486,6 @@ export function GuidedLessonFlow({
     }
   }
 
-  const isOnPracticeStep = currentStep?.kind === "practice"
-  const currentStage = currentStep
-    ? resolveGuidedLearningStage(currentStep)
-    : "explanation"
-
   const embeddedTutorFlow = useMemo(() => {
     if (!isOnPracticeStep || !currentStep?.tutorStep) return undefined
     return {
@@ -487,7 +498,12 @@ export function GuidedLessonFlow({
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <header className="shrink-0 border-b border-border/50 bg-background/95 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-3xl items-center justify-center px-4 py-6">
+          <div
+            className={cn(
+              GUIDED_CONTENT_CONTAINER,
+              "flex items-center justify-center py-6"
+            )}
+          >
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         </header>
@@ -512,6 +528,7 @@ export function GuidedLessonFlow({
   const isSummaryStep = currentStep.section?.type === "summary"
   const showContinue = currentStep.kind === "teach" && !isLastStep
   const immersiveFocus = isFocusModeHydrated && isFocusMode
+  const currentStage = resolveGuidedLearningStage(currentStep)
 
   const nextFlowStep =
     currentStepIndex < totalSteps - 1 ? flowSteps[currentStepIndex + 1] : null
@@ -537,9 +554,8 @@ export function GuidedLessonFlow({
     <GuidedLearningStageRail
       flowSteps={flowSteps}
       currentStepIndex={currentStepIndex}
-      completedThroughIndex={completedThroughIndex}
       compact={immersiveFocus}
-      className="mt-3"
+      className="mt-2"
     />
   )
 
@@ -603,25 +619,30 @@ export function GuidedLessonFlow({
       <div
         className={cn(
           "relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden",
-          immersiveFocus && "mx-auto w-full max-w-3xl"
+          immersiveFocus && cn("w-full", GUIDED_LAYOUT_MAX_WIDTH, "mx-auto")
         )}
       >
         <header
           className={cn(
             "shrink-0 backdrop-blur",
             immersiveFocus
-              ? "border-none bg-transparent px-4 pb-2 pt-12 md:px-6 md:pt-14"
+              ? cn(GUIDED_CONTENT_CONTAINER, "border-none bg-transparent pb-2 pt-12 md:pt-14")
               : "border-b border-border/50 bg-background/95"
           )}
         >
           {immersiveFocus ? (
-            <div className="mx-auto w-full max-w-3xl">
+            <>
               {progressStrip}
               {stageRail}
-            </div>
+            </>
           ) : (
             <>
-              <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 md:px-6">
+              <div
+                className={cn(
+                  GUIDED_CONTENT_CONTAINER,
+                  "flex items-center justify-between gap-3 py-3"
+                )}
+              >
                 <Button
                   variant="ghost"
                   size="sm"
@@ -636,28 +657,14 @@ export function GuidedLessonFlow({
                     <span className="sm:hidden">Exit</span>
                   </Link>
                 </Button>
-                <div className="min-w-0 flex-1 text-center">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {getGuidedFlowPhaseLabel(currentStep)}
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums">
-                    Step {currentStepIndex + 1} of {totalSteps}
-                  </p>
-                </div>
+                <p className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold leading-tight">
+                  {lessonTitle}
+                </p>
                 {focusModeToggle}
               </div>
-              <div className="mx-auto w-full max-w-3xl px-4 pb-3 md:px-6">
+              <div className={cn(GUIDED_CONTENT_CONTAINER, "pb-3")}>
                 {progressStrip}
                 {stageRail}
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.p
-                    key={currentStep.id}
-                    className="mt-2 truncate text-center text-xs text-muted-foreground"
-                    {...guidedMicroFadeUp}
-                  >
-                    {currentStep.label}
-                  </motion.p>
-                </AnimatePresence>
               </div>
             </>
           )}
@@ -670,7 +677,7 @@ export function GuidedLessonFlow({
             immersiveFocus && "rounded-t-2xl bg-background/98 shadow-sm"
           )}
         >
-          <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:py-8">
+          <div className={cn(GUIDED_CONTENT_CONTAINER, GUIDED_MAIN_VERTICAL_PADDING)}>
             <AnimatePresence initial={false}>
               {showCompletionCard && isLessonDone ? (
                 <LessonCompletionCelebration
@@ -782,13 +789,12 @@ export function GuidedLessonFlow({
 
         <footer
           className={cn(
-            "shrink-0 px-4 py-4 md:px-6",
+            "flex shrink-0 flex-col gap-3",
             immersiveFocus
-              ? "border-t border-border/30 bg-background/95"
-              : "border-t border-border/50 bg-background"
+              ? cn(GUIDED_CONTENT_CONTAINER, "border-t border-border/30 bg-background/95 py-4")
+              : cn(GUIDED_CONTENT_CONTAINER, "border-t border-border/50 bg-background py-4")
           )}
         >
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
             {!immersiveFocus && (prevLessonHref || nextLessonHref) ? (
               <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-3">
                 {prevLessonHref ? (
@@ -896,7 +902,6 @@ export function GuidedLessonFlow({
                 <div className="w-20" aria-hidden />
               )}
             </div>
-          </div>
         </footer>
       </div>
     </div>

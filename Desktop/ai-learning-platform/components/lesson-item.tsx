@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { CheckCircle2, Circle, Code, FileText, Play } from "lucide-react"
 import { normalizeLessonType, formatLessonDuration } from "@/lib/lesson-display"
+import { ds } from "@/lib/design-system"
 import { cn } from "@/lib/utils"
 import type { LessonWithProgress } from "@/lib/types"
 import { lessonHref } from "@/lib/routes"
@@ -35,9 +36,8 @@ export function LessonItem({ lesson, courseId, isActive }: LessonItemProps) {
   const completed = lesson.completed ?? false
   const href = lessonHref(courseId, lesson.id)
   const className = cn(
-    "flex items-center gap-3 p-3 rounded-lg transition-all duration-200",
-    "hover:bg-secondary/80",
-    isActive && "bg-primary/10 border border-primary/20",
+    ds.interactive.listItem,
+    isActive && ds.interactive.listItemActive,
     completed && !isActive && "opacity-70"
   )
   const content = (
@@ -51,7 +51,8 @@ export function LessonItem({ lesson, courseId, isActive }: LessonItemProps) {
       </div>
       <div className="flex-1 min-w-0">
         <p className={cn(
-          "text-sm font-medium truncate",
+          ds.typography.lessonTitle,
+          "truncate",
           isActive && "text-primary",
           completed && !isActive && "text-muted-foreground"
         )}>
@@ -59,7 +60,7 @@ export function LessonItem({ lesson, courseId, isActive }: LessonItemProps) {
         </p>
         <div className="flex items-center gap-2 mt-0.5">
           <LessonTypeGlyph type={lesson.type} className="w-3 h-3 text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">
+          <span className={ds.typography.caption}>
             {formatLessonDuration(lesson.duration)}
           </span>
         </div>

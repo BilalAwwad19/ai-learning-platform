@@ -1,6 +1,8 @@
 import { CourseCard } from "@/components/course-card"
 import { DashboardPageShell } from "@/components/dashboard-page-shell"
+import { ds } from "@/lib/design-system"
 import { fetchEnrolledCoursesWithCurriculum } from "@/lib/enrollments"
+import { cn } from "@/lib/utils"
 import { resolveCourseId } from "@/lib/routes"
 import { createClient } from "@/lib/supabase/server"
 
@@ -23,7 +25,7 @@ export default async function MyCoursesPage() {
           You are not enrolled in any courses yet.
         </p>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid md:grid-cols-2 xl:grid-cols-3", ds.spacing.gridCards)}>
           {courses.map((course) => {
             const courseId = resolveCourseId(course)
             if (!courseId) {
@@ -35,7 +37,7 @@ export default async function MyCoursesPage() {
               <CourseCard
                 key={courseId}
                 course={{ ...course, id: courseId }}
-                resume={false}
+                resume
               />
             )
           })}

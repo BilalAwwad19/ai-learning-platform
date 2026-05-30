@@ -8,6 +8,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { ds } from '@/lib/design-system'
 import { cn } from '@/lib/utils'
 
 type EmptyStateCardProps = {
@@ -28,7 +29,8 @@ export function EmptyStateCard({
   return (
     <Empty
       className={cn(
-        'border border-dashed border-border bg-card/50 rounded-xl',
+        ds.surface.card,
+        "border-dashed bg-card/50",
         className
       )}
     >

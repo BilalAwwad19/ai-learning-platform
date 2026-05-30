@@ -7,14 +7,14 @@
 export const GUIDED_STEP_ENTER_DELAY_S = 0.16
 
 /** Primary fade duration (ms band: 150–300). */
-export const GUIDED_STEP_FADE_DURATION_S = 0.22
+export const GUIDED_STEP_FADE_DURATION_S = 0.26
 
-export const GUIDED_STEP_EXIT_DURATION_S = 0.2
+export const GUIDED_STEP_EXIT_DURATION_S = 0.22
 
 /** Subtle upward motion on enter (px). */
-export const GUIDED_STEP_ENTER_OFFSET_Y = 8
+export const GUIDED_STEP_ENTER_OFFSET_Y = 6
 
-export const GUIDED_STEP_EXIT_OFFSET_Y = 6
+export const GUIDED_STEP_EXIT_OFFSET_Y = 4
 
 /** Lock step navigation controls through exit + delay + enter. */
 export const GUIDED_STEP_TRANSITION_LOCK_MS = Math.round(

@@ -3,6 +3,7 @@ import {
   DashboardPageHeader,
   type DashboardPageHeaderProps,
 } from '@/components/dashboard-page-header'
+import { ds } from '@/lib/design-system'
 import { cn } from '@/lib/utils'
 
 type DashboardPageShellProps = DashboardPageHeaderProps & {
@@ -28,7 +29,9 @@ export function DashboardPageShell({
   return (
     <div
       className={cn(
-        'p-4 md:p-6 space-y-6 w-full min-w-0',
+        'w-full min-w-0',
+        ds.spacing.page,
+        ds.spacing.pageStack,
         maxWidthClass[maxWidth],
         className
       )}

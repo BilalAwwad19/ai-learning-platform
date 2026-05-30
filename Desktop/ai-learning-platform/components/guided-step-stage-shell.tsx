@@ -1,5 +1,11 @@
 "use client"
 
+/**
+ * Single source of truth for guided stage chrome (badge, headline, step counter).
+ * Body content is rendered by children — typically LessonSectionRenderer contentOnly
+ * or LessonAiLearningMode inside GuidedLessonFlow.
+ */
+
 import type { ReactNode } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +14,12 @@ import {
   getGuidedStageHeadline,
   type GuidedLearningStage,
 } from "@/lib/guided-learning-stages"
+import {
+  GUIDED_STAGE_BODY_PADDING,
+  GUIDED_STAGE_HEADER_PADDING,
+  GUIDED_STAGE_SCROLL_MAX,
+} from "@/lib/guided-layout"
+import { ds } from "@/lib/design-system"
 import type { GuidedFlowStep } from "@/lib/lesson-guided-flow"
 import { cn } from "@/lib/utils"
 
@@ -48,14 +60,18 @@ export function GuidedStepStageShell({
   return (
     <article
       className={cn(
-        "rounded-2xl border-2 shadow-sm",
+        ds.radius.lg,
+        "border-2",
+        ds.shadow.card,
         config.borderClass,
         config.bgClass,
         className
       )}
       data-guided-stage={stage}
     >
-      <header className="border-b border-border/40 px-4 py-3 md:px-5 md:py-4">
+      <header
+        className={cn("border-b border-border/40", GUIDED_STAGE_HEADER_PADDING)}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge variant="outline" className={cn("font-medium", config.badgeClass)}>
             {config.label}
@@ -64,16 +80,19 @@ export function GuidedStepStageShell({
             Step {stepIndex + 1} of {totalSteps}
           </span>
         </div>
-        <h2 className="mt-2 text-lg font-semibold tracking-tight md:text-xl">
+        <h2 className={cn(ds.typography.cardTitle, "mt-2 md:text-xl")}>
           {headline}
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">{config.description}</p>
+        <p className={cn(ds.typography.caption, "mt-1 leading-relaxed")}>
+          {config.description}
+        </p>
       </header>
 
       <div
         className={cn(
-          "px-4 py-4 md:px-5 md:py-5",
-          scrollable && "max-h-[min(48vh,26rem)] overflow-y-auto overscroll-contain"
+          GUIDED_STAGE_BODY_PADDING,
+          scrollable &&
+            `${GUIDED_STAGE_SCROLL_MAX} overflow-y-auto overscroll-contain scroll-smooth`
         )}
       >
         {children}
