@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fetchCourseWithCurriculum } from '@/lib/courses'
+import { detectFinalProjectFromCourse } from '@/lib/final-project-detection'
 import type {
+  CourseWithModules,
   FinalProjectBrief,
   ProjectSubmission,
   ProjectSubmissionStatus,
@@ -44,13 +47,19 @@ async function fetchStudentProfilesMap(
   )
 }
 
+/** Human-readable file name from a storage path or `file_url` column value. */
 export function fileNameFromStoragePath(fileUrl: string): string {
   const segment = fileUrl.split('/').pop() ?? fileUrl
   const match = segment.match(/^\d+-(.+)$/)
   return match ? match[1] : segment
 }
 
+export function getSubmissionFileName(fileUrl: string): string {
+  return fileNameFromStoragePath(fileUrl)
+}
+
 function normalizeStatus(status: string | null | undefined): ProjectSubmissionStatus {
+  if (status === 'pending') return 'pending'
   if (
     status === 'reviewed' ||
     status === 'approved' ||
@@ -96,8 +105,58 @@ function normalizeFinalProjectBrief(
   }
 }
 
-/** Load final project brief from Supabase `course_final_projects` only. */
-export async function fetchCourseFinalProject(
+function briefFromDetectedLesson(
+  courseId: string,
+  course: CourseWithModules
+): FinalProjectBrief | null {
+  const match = detectFinalProjectFromCourse(course)
+  if (!match) return null
+
+  const content =
+    typeof match.lesson.content === 'string' ? match.lesson.content.trim() : ''
+  const title = match.lesson.title.trim() || 'Final Project'
+
+  if (!title && !content) return null
+
+  return {
+    course_id: courseId,
+    title,
+    description: content,
+    instructions: '',
+    requirements: '',
+    lesson_id: match.lesson.id,
+  }
+}
+
+function mergeFinalProjectBriefs(
+  tableBrief: FinalProjectBrief | null,
+  lessonBrief: FinalProjectBrief | null
+): FinalProjectBrief | null {
+  if (!tableBrief && !lessonBrief) return null
+  if (!tableBrief) return lessonBrief
+  if (!lessonBrief) return tableBrief
+
+  const tableHasBody =
+    Boolean(tableBrief.description.trim()) ||
+    Boolean((tableBrief.instructions ?? tableBrief.requirements ?? '').trim())
+
+  return {
+    course_id: tableBrief.course_id,
+    title: tableBrief.title || lessonBrief.title,
+    description: tableHasBody
+      ? tableBrief.description
+      : lessonBrief.description,
+    instructions:
+      (tableBrief.instructions ?? tableBrief.requirements ?? '').trim() ||
+      lessonBrief.description,
+    requirements:
+      (tableBrief.requirements ?? tableBrief.instructions ?? '').trim() ||
+      lessonBrief.description,
+    lesson_id: lessonBrief.lesson_id,
+  }
+}
+
+async function fetchFinalProjectTableBrief(
   supabase: SupabaseClient,
   courseId: string
 ): Promise<FinalProjectBrief | null> {
@@ -130,6 +189,30 @@ export async function fetchCourseFinalProject(
   }
 
   return brief
+}
+
+/**
+ * Resolve final project brief from optional `course_final_projects` row and/or
+ * curriculum lesson (`lesson.content`) using title/module heuristics.
+ */
+export async function fetchCourseFinalProject(
+  supabase: SupabaseClient,
+  courseId: string,
+  options?: { course?: CourseWithModules }
+): Promise<FinalProjectBrief | null> {
+  const [tableBrief, course] = await Promise.all([
+    fetchFinalProjectTableBrief(supabase, courseId),
+    options?.course
+      ? Promise.resolve(options.course)
+      : fetchCourseWithCurriculum(supabase, courseId),
+  ])
+
+  const lessonBrief = course ? briefFromDetectedLesson(courseId, course) : null
+
+  const merged = mergeFinalProjectBriefs(tableBrief, lessonBrief)
+  if (merged) return merged
+
+  return lessonBrief
 }
 
 export async function fetchUserProjectSubmission(
@@ -185,6 +268,44 @@ export async function fetchCourseSubmissions(
       student_email: profile?.email ?? null,
     }
   })
+}
+
+export async function fetchSubmissionByIdAdmin(
+  supabase: SupabaseClient,
+  submissionId: string
+): Promise<(ProjectSubmissionWithStudent & { course_title: string | null }) | null> {
+  const { data, error } = await supabase
+    .from('project_submissions')
+    .select(PROJECT_SUBMISSION_COLUMNS)
+    .eq('id', submissionId)
+    .maybeSingle()
+
+  if (error || !data) {
+    if (error) {
+      console.error('[final-projects] fetch submission by id:', error.message)
+    }
+    return null
+  }
+
+  const submission = normalizeProjectSubmission(
+    data as Record<string, unknown>
+  )
+
+  const { data: course } = await supabase
+    .from('courses')
+    .select('title')
+    .eq('id', submission.course_id)
+    .maybeSingle()
+
+  const userMap = await fetchStudentProfilesMap(supabase, [submission.user_id])
+  const profile = userMap.get(submission.user_id)
+
+  return {
+    ...submission,
+    course_title: (course?.title as string) ?? null,
+    student_name: profile?.name ?? null,
+    student_email: profile?.email ?? null,
+  }
 }
 
 export async function fetchAllSubmissionsAdmin(
@@ -267,7 +388,15 @@ export const ALLOWED_SUBMISSION_EXTENSIONS = [
   '.docx',
   '.txt',
   '.md',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
 ]
+
+export const SUBMISSION_ACCEPT_ATTRIBUTE =
+  '.pdf,.zip,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.gif,.webp,application/pdf,application/zip,image/png,image/jpeg,image/gif,image/webp'
 
 export function isAllowedSubmissionFile(file: File): boolean {
   const lower = file.name.toLowerCase()

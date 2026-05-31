@@ -1,11 +1,16 @@
 'use client'
 
+/** UI LAYER — invokes completeCourseAction only. Completion rules live server-side. */
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import Link from 'next/link'
+import { Award, CheckCircle2, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { completeCourseAction } from '@/lib/course-completion-actions'
+import { ds } from '@/lib/design-system'
 import { notify } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 import type { CourseCompletionStatus } from '@/lib/types'
 
 export function CompleteCourseButton({
@@ -48,6 +53,7 @@ export function CompleteCourseButton({
       <Button
         type="button"
         variant={variant}
+        className={ds.buttonPrimary}
         disabled={!completion.canComplete || isSubmitting}
         onClick={handleComplete}
       >
@@ -56,8 +62,20 @@ export function CompleteCourseButton({
         ) : (
           <CheckCircle2 className="mr-2 h-4 w-4" />
         )}
-        {completion.canComplete ? 'Complete course' : 'Complete course'}
+        {completion.isCourseCompleted
+          ? 'Course completed'
+          : completion.canComplete
+            ? 'Mark course complete'
+            : 'Complete course'}
       </Button>
+      {completion.isCourseCompleted ? (
+        <Button variant="outline" className={cn('mt-3', ds.buttonSecondary)} asChild>
+          <Link href={`/certificates/${courseId}`}>
+            <Award className="mr-2 h-4 w-4" />
+            View certificate
+          </Link>
+        </Button>
+      ) : null}
       {error && (
         <p className="mt-2 text-sm text-destructive">{error}</p>
       )}

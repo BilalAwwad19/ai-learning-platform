@@ -1,19 +1,58 @@
 "use client"
 
+import { Children, isValidElement, type ReactNode } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
+
+import {
+  LESSON_CODE_BLOCK,
+  LESSON_CODE_HEADER,
+  LESSON_CODE_SCROLL,
+  LESSON_READING_PROSE,
+} from "@/lib/lesson-reading"
 import { cn } from "@/lib/utils"
 
 interface LessonMarkdownProps {
   content: string
   className?: string
+  /** Apply ~65ch reading width and comfortable line height (default on). */
+  comfortableReading?: boolean
 }
 
-export function LessonMarkdown({ content, className }: LessonMarkdownProps) {
+function languageLabelFromClassName(className?: string): string | null {
+  if (!className) return null
+  const match = /language-([\w+#-]+)/i.exec(className)
+  if (!match) return null
+  const raw = match[1].replace(/^(plaintext|text)$/i, "")
+  if (!raw) return null
+  return raw.charAt(0).toUpperCase() + raw.slice(1)
+}
+
+function LessonCodePanel({
+  label,
+  children,
+}: {
+  label: string | null
+  children: ReactNode
+}) {
+  return (
+    <div className={cn(LESSON_CODE_BLOCK, "my-5 last:mb-0")}>
+      {label ? <div className={LESSON_CODE_HEADER}>{label}</div> : null}
+      <div className={cn(LESSON_CODE_SCROLL, !label && "rounded-t-lg")}>{children}</div>
+    </div>
+  )
+}
+
+export function LessonMarkdown({
+  content,
+  className,
+  comfortableReading = true,
+}: LessonMarkdownProps) {
   return (
     <div
       className={cn(
-        "lesson-prose text-foreground text-base leading-relaxed",
+        "lesson-prose text-foreground",
+        comfortableReading ? LESSON_READING_PROSE : "text-base leading-relaxed",
         className
       )}
     >
@@ -41,44 +80,57 @@ export function LessonMarkdown({ content, className }: LessonMarkdownProps) {
             </h4>
           ),
           p: ({ children }) => (
-            <p className="mb-4 last:mb-0">{children}</p>
+            <p className="mb-4 last:mb-0 leading-[1.75]">{children}</p>
           ),
           ul: ({ children }) => (
-            <ul className="mb-4 list-disc space-y-2 pl-6 last:mb-0">{children}</ul>
+            <ul className="mb-4 list-disc space-y-2.5 pl-6 last:mb-0">{children}</ul>
           ),
           ol: ({ children }) => (
-            <ol className="mb-4 list-decimal space-y-2 pl-6 last:mb-0">{children}</ol>
+            <ol className="mb-4 list-decimal space-y-2.5 pl-6 last:mb-0">{children}</ol>
           ),
-          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+          li: ({ children }) => <li className="leading-[1.7]">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="mb-4 border-l-4 border-primary/40 pl-4 italic text-muted-foreground">
+            <blockquote className="mb-4 border-l-4 border-primary/35 bg-muted/20 py-1 pl-4 italic text-muted-foreground">
               {children}
             </blockquote>
           ),
-          pre: ({ children }) => (
-            <pre className="mb-4 overflow-x-auto rounded-lg border bg-muted/50 p-4 text-sm last:mb-0">
-              {children}
-            </pre>
-          ),
+          pre: ({ children }) => {
+            let label: string | null = null
+            Children.forEach(children, (child) => {
+              if (
+                isValidElement<{ className?: string }>(child) &&
+                typeof child.props.className === "string"
+              ) {
+                label = languageLabelFromClassName(child.props.className)
+              }
+            })
+            return (
+              <LessonCodePanel label={label}>
+                <pre className="font-mono text-[0.8125rem] leading-[1.65] text-foreground">
+                  {children}
+                </pre>
+              </LessonCodePanel>
+            )
+          },
           code: ({ className: codeClassName, children, ...props }) => {
             const isBlock = Boolean(codeClassName)
             if (isBlock) {
               return (
-                <code className={cn("font-mono text-sm", codeClassName)} {...props}>
+                <code className={cn("font-mono", codeClassName)} {...props}>
                   {children}
                 </code>
               )
             }
             return (
               <code
-                className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.9em]"
+                className="lesson-inline-code rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[0.9em]"
                 {...props}
               >
                 {children}
               </code>
             )
           },
-          hr: () => <hr className="my-8 border-border" />,
+          hr: () => <hr className="my-8 border-border/80" />,
           a: ({ href, children }) => (
             <a
               href={href}
@@ -90,7 +142,7 @@ export function LessonMarkdown({ content, className }: LessonMarkdownProps) {
             </a>
           ),
           table: ({ children }) => (
-            <div className="mb-4 overflow-x-auto last:mb-0">
+            <div className="mb-4 overflow-x-auto rounded-lg border border-border/60 last:mb-0">
               <table className="w-full border-collapse text-sm">{children}</table>
             </div>
           ),

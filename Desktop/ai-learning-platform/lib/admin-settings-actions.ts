@@ -5,6 +5,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { verifyAdminAccess } from '@/lib/rbac'
 import { updateProfileFullName } from '@/lib/profiles'
+import {
+  removeProfileAvatar,
+  uploadProfileAvatar,
+} from '@/lib/profile-avatar-server'
 import type { AdminActionResult } from '@/lib/admin-actions'
 
 async function requireAdmin(): Promise<{
@@ -44,6 +48,30 @@ export async function updateAdminProfileAction(
 
   revalidatePath('/admin/settings')
   return { success: true }
+}
+
+export async function uploadAdminAvatarAction(
+  formData: FormData
+): Promise<AdminActionResult & { avatarUrl?: string }> {
+  const { supabase, userId, error } = await requireAdmin()
+  if (!supabase || !userId) {
+    return { success: false, error: error ?? 'Unauthorized' }
+  }
+
+  const result = await uploadProfileAvatar(supabase, userId, formData)
+  if (result.success) {
+    revalidatePath('/admin/settings')
+  }
+  return result
+}
+
+export async function removeAdminAvatarAction(): Promise<AdminActionResult> {
+  const { supabase, userId, error } = await requireAdmin()
+  if (!supabase || !userId) {
+    return { success: false, error: error ?? 'Unauthorized' }
+  }
+
+  return removeProfileAvatar(supabase, userId)
 }
 
 export async function updateAdminPasswordAction(

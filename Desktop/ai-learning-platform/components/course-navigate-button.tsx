@@ -9,6 +9,7 @@ import type { CourseWithModules } from "@/lib/types"
 
 type CourseNavigateButtonProps = {
   course: CourseWithModules
+  /** When true, navigates to the resume lesson. Use only for Continue Learning actions. */
   resume?: boolean
   className?: string
   children: React.ReactNode

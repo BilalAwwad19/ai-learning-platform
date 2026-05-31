@@ -1,7 +1,10 @@
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
+import { FinalProjectLessonView } from "@/components/final-project/final-project-lesson-view"
 import { enrichCourseWithCompletion } from "@/lib/course-completion"
 import { fetchCourseWithCurriculum, findLessonInCourse } from "@/lib/courses"
+import { isFinalProjectLesson } from "@/lib/final-project-detection"
+import { fetchUserProjectSubmission } from "@/lib/final-projects"
 import { buildGuidedLessonPlan } from "@/lib/ai-tutor/build-guided-lesson-plan"
 import { getTotalStepsSafe } from "@/lib/ai-tutor/lesson-engine"
 import { buildFallbackLessonSections, sectionHasBody } from "@/lib/lesson-sections"
@@ -87,6 +90,37 @@ export default async function LessonPage({ params, searchParams }: Props) {
 
     const lesson = findLessonInCourse(course, lessonId)
     if (!lesson) notFound()
+
+    const modules = Array.isArray(course.modules) ? course.modules : []
+    const moduleForLesson = modules.find((m) =>
+      (Array.isArray(m.lessons) ? m.lessons : []).some((l) => l.id === lesson.id)
+    )
+    const moduleLessons = Array.isArray(moduleForLesson?.lessons)
+      ? moduleForLesson.lessons
+      : []
+
+    const isFinalProject =
+      moduleForLesson &&
+      isFinalProjectLesson(lesson, moduleLessons, moduleForLesson, modules)
+
+    if (isFinalProject) {
+      const legacyLessonContent =
+        typeof lesson.content === "string" ? lesson.content.trim() : ""
+      const submission = await fetchUserProjectSubmission(
+        supabase,
+        user.id,
+        courseId
+      )
+
+      return (
+        <FinalProjectLessonView
+          course={course}
+          lesson={lesson}
+          lessonBody={legacyLessonContent}
+          submission={submission}
+        />
+      )
+    }
 
     let lessonSections = [] as Awaited<ReturnType<typeof fetchLessonSectionsCached>>
     try {
@@ -194,11 +228,6 @@ export default async function LessonPage({ params, searchParams }: Props) {
 
     const hasSectionContent = lessonSections.some(sectionHasBody)
     const hasLessonContent = hasSectionContent
-
-    const modules = Array.isArray(course.modules) ? course.modules : []
-    const moduleForLesson = modules.find((m) =>
-      (Array.isArray(m.lessons) ? m.lessons : []).some((l) => l.id === lesson.id)
-    )
 
     const tutorPlan = buildGuidedLessonPlan({
       lessonId: lesson.id,

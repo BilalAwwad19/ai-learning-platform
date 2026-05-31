@@ -6,6 +6,7 @@ import { ArrowRight, BookOpen, Play } from "lucide-react"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ProgressBar } from "@/components/progress-bar"
+import { CourseCompletedBadge } from "@/components/course-completed-badge"
 import { ds } from "@/lib/design-system"
 import type { CourseWithModules } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -14,6 +15,7 @@ import { courseHref, courseResumeHref } from "@/lib/routes"
 interface CourseCardProps {
   course: CourseWithModules
   variant?: "default" | "compact"
+  /** When true, show a separate Continue Learning action for enrolled course lists. */
   resume?: boolean
 }
 
@@ -34,23 +36,17 @@ function resolveCategory(course: CourseWithModules): string {
   return "Python"
 }
 
-function resolveCta(
+function shouldShowContinueLearning(
   course: CourseWithModules,
   progress: number,
-  resume: boolean
-): { label: string; href: string | null } {
-  const overviewHref = courseHref(course)
-  const resumeHref = courseResumeHref(course)
-  const isComplete = course.is_course_complete === true
-  const hasProgress = progress > 0
+  showResumeAction: boolean
+): boolean {
+  if (course.is_course_complete === true) return false
+  return showResumeAction || progress > 0
+}
 
-  if (isComplete) {
-    return { label: "Review Course", href: resumeHref ?? overviewHref }
-  }
-  if (resume || hasProgress) {
-    return { label: "Continue Learning", href: resumeHref ?? overviewHref }
-  }
-  return { label: "View Course", href: overviewHref }
+function getOverviewCtaLabel(isComplete: boolean): string {
+  return isComplete ? "Review Course" : "View Course"
 }
 
 function DifficultyBadge({ level }: { level: string }) {
@@ -68,39 +64,55 @@ function DifficultyBadge({ level }: { level: string }) {
 
 function CourseProgress({
   progress,
+  lessonProgress,
   completedLessons,
   totalLessons,
+  isComplete,
 }: {
   progress: number
+  lessonProgress: number
   completedLessons: number
   totalLessons: number
+  isComplete: boolean
 }) {
   const hasStarted = progress > 0
 
   return (
     <div
       className={cn(
-        "space-y-2.5 rounded-lg border p-3",
+        ds.learning.stackTight,
+        ds.learning.panelPadCompact,
         hasStarted
-          ? "border-primary/15 bg-primary/[0.04]"
-          : "border-border/60 bg-muted/30"
+          ? "rounded-lg border border-primary/15 bg-primary/[0.04]"
+          : ds.surface.insetSoft
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Progress</span>
+      <div className={ds.learning.progressLabelRow}>
+        <span className={ds.typography.caption}>
+          {isComplete ? "Completed" : "Progress"}
+        </span>
         <span
           className={cn(
-            "text-xl font-bold tabular-nums tracking-tight",
-            hasStarted ? "text-primary" : "text-muted-foreground"
+            ds.typography.stat,
+            "text-xl",
+            isComplete
+              ? "text-green-600 dark:text-green-400"
+              : hasStarted
+                ? "text-primary"
+                : "text-muted-foreground"
           )}
         >
           {progress}%
         </span>
       </div>
-      <ProgressBar value={progress} size="lg" emphasis={hasStarted} />
+      <ProgressBar
+        value={progress}
+        size="lg"
+        emphasis={hasStarted || isComplete}
+      />
       {totalLessons > 0 ? (
         <p className={ds.typography.caption}>
-          {completedLessons} of {totalLessons} lessons complete
+          {completedLessons}/{totalLessons} lessons ({lessonProgress}%)
         </p>
       ) : null}
     </div>
@@ -126,6 +138,24 @@ function CourseCardCta({ label }: { label: string }) {
   )
 }
 
+function CourseOverviewLink({
+  href,
+  title,
+  className,
+}: {
+  href: string
+  title: string
+  className?: string
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn("absolute inset-0 z-0 rounded-[inherit]", className)}
+      aria-label={`Open ${title}`}
+    />
+  )
+}
+
 export function CourseCard({ course, variant = "default", resume = false }: CourseCardProps) {
   const title = course.title || "Untitled course"
   const level = course.level || "Beginner"
@@ -133,18 +163,26 @@ export function CourseCard({ course, variant = "default", resume = false }: Cour
   const totalLessons = course.total_lessons ?? 0
   const completedLessons = course.completed_lessons ?? 0
   const progress = course.progress ?? 0
-  const { label: ctaLabel, href } = resolveCta(course, progress, resume)
+  const lessonProgress = course.lesson_progress ?? progress
+  const isComplete = course.is_course_complete === true
+  const overviewHref = courseHref(course)
+  const resumeHref = courseResumeHref(course)
+  const showContinueLearning = shouldShowContinueLearning(course, progress, resume)
+  const overviewCtaLabel = getOverviewCtaLabel(isComplete)
 
   const cardShell = cn(
     ds.surface.cardInteractive,
     CARD_HOVER,
-    "group flex h-full flex-col gap-0 overflow-hidden py-0"
+    "group relative flex h-full flex-col gap-0 overflow-hidden py-0"
   )
 
   if (variant === "compact") {
-    const content = (
+    return (
       <Card className={cardShell}>
-        <CardContent className={ds.spacing.cardBodyCompact}>
+        {overviewHref ? (
+          <CourseOverviewLink href={overviewHref} title={title} />
+        ) : null}
+        <CardContent className={cn(ds.spacing.cardBodyCompact, "relative z-10 pointer-events-none")}>
           <div className="flex items-center gap-3">
             <div className={cn(ds.surface.iconBox, "bg-primary/10")}>
               <BookOpen className="size-5 text-primary" />
@@ -173,14 +211,6 @@ export function CourseCard({ course, variant = "default", resume = false }: Cour
         </CardContent>
       </Card>
     )
-
-    if (!href) return content
-
-    return (
-      <Link href={href} className="block h-full w-full text-left">
-        {content}
-      </Link>
-    )
   }
 
   const cardBody = (
@@ -201,6 +231,7 @@ export function CourseCard({ course, variant = "default", resume = false }: Cour
               {category}
             </span>
             <DifficultyBadge level={level} />
+            {isComplete ? <CourseCompletedBadge className="text-[10px]" /> : null}
           </div>
           <h3
             className={cn(
@@ -214,38 +245,40 @@ export function CourseCard({ course, variant = "default", resume = false }: Cour
 
         <CourseProgress
           progress={progress}
+          lessonProgress={lessonProgress}
           completedLessons={completedLessons}
           totalLessons={totalLessons}
+          isComplete={isComplete}
         />
       </CardContent>
     </>
   )
 
-  const cardFooter = (
-    <CardFooter className={cn(ds.spacing.cardBody, "mt-auto pt-0 pb-5")}>
-      <CourseCardCta label={ctaLabel} />
+  const cardFooter = showContinueLearning && resumeHref ? (
+    <CardFooter className={cn(ds.spacing.cardBody, "relative z-10 mt-auto pt-0 pb-5 pointer-events-none")}>
+      <Link href={resumeHref} className="pointer-events-auto block w-full">
+        <CourseCardCta label="Continue Learning" />
+      </Link>
+    </CardFooter>
+  ) : overviewHref ? (
+    <CardFooter className={cn(ds.spacing.cardBody, "relative z-10 mt-auto pt-0 pb-5 pointer-events-none")}>
+      <CourseCardCta label={overviewCtaLabel} />
+    </CardFooter>
+  ) : (
+    <CardFooter className={cn(ds.spacing.cardBody, "relative z-10 mt-auto pt-0 pb-5")}>
+      <Button className="w-full font-semibold" disabled>
+        {overviewCtaLabel}
+      </Button>
     </CardFooter>
   )
 
-  if (!href) {
-    return (
-      <Card className={cardShell}>
-        {cardBody}
-        <CardFooter className={cn(ds.spacing.cardBody, "pt-0 pb-5")}>
-          <Button className="w-full font-semibold" disabled>
-            {ctaLabel}
-          </Button>
-        </CardFooter>
-      </Card>
-    )
-  }
-
   return (
-    <Link href={href} className="block h-full">
-      <Card className={cn(cardShell, "h-full cursor-pointer")}>
+    <Card className={cn(cardShell, "h-full")}>
+      {overviewHref ? <CourseOverviewLink href={overviewHref} title={title} /> : null}
+      <div className="relative z-10 flex h-full flex-col pointer-events-none">
         {cardBody}
         {cardFooter}
-      </Card>
-    </Link>
+      </div>
+    </Card>
   )
 }

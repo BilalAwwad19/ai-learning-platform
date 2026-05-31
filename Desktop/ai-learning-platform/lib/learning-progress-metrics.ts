@@ -1,5 +1,6 @@
 /**
- * Progress math for guided lesson UI (display only).
+ * Guided flow index progress (display only — not course completion).
+ * SOURCE OF TRUTH for course %: lib/course-completion.ts enrichCoursesWithCompletion().
  */
 
 export function countCompletedFlowSteps(args: {

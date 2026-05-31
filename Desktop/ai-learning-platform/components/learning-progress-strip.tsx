@@ -1,27 +1,18 @@
 "use client"
 
+/** UI LAYER — displays server-derived progress fields only. */
+
 import { AnimatePresence, motion } from "framer-motion"
 import { BookOpen, GraduationCap, Sparkles } from "lucide-react"
 
-import { GUIDED_STEP_FADE_DURATION_S, guidedStepEase } from "@/lib/guided-step-transition"
+import { PremiumProgressBar } from "@/components/premium-progress-bar"
+import {
+  getPremiumFadeUpVariants,
+  premiumMotionClassName,
+} from "@/lib/guided-step-transition"
+import { ds } from "@/lib/design-system"
 import { courseProgressPercent } from "@/lib/learning-progress-metrics"
 import { cn } from "@/lib/utils"
-
-function AnimatedBar({ value, className }: { value: number; className?: string }) {
-  const pct = Math.min(100, Math.max(0, value))
-  return (
-    <div
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-primary/15", className)}
-    >
-      <motion.div
-        className="h-full rounded-full bg-gradient-to-r from-primary to-primary/80"
-        initial={false}
-        animate={{ width: `${pct}%` }}
-        transition={{ type: "spring", stiffness: 160, damping: 26 }}
-      />
-    </div>
-  )
-}
 
 export type LearningProgressStripProps = {
   lessonStepsCompleted: number
@@ -58,14 +49,14 @@ export function LearningProgressStrip({
     courseTotalLessons > 0
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <div className={cn("space-y-1.5", compact && "space-y-1")}>
-        <div className="flex items-center justify-between gap-2 text-xs">
+    <div className={cn(ds.learning.progressStack, className)}>
+      <div className={cn(ds.learning.progressStack, compact && "space-y-1")}>
+        <div className={ds.learning.progressLabelRow}>
           <span className="flex items-center gap-1.5 font-medium text-foreground/90">
             <BookOpen className="h-3.5 w-3.5 text-primary" aria-hidden />
             Lesson
           </span>
-          <span className="tabular-nums text-muted-foreground">
+          <span className={cn(ds.typography.caption, "tabular-nums")}>
             {lessonStepsCompleted}/{lessonStepsTotal} steps
             {lessonMasteryPercent != null ? (
               <span className="ml-1.5 text-primary">
@@ -74,21 +65,21 @@ export function LearningProgressStrip({
             ) : null}
           </span>
         </div>
-        <AnimatedBar value={lessonPercent} />
+        <PremiumProgressBar value={lessonPercent} />
       </div>
 
       {showCourse ? (
-        <div className={cn("space-y-1.5", compact && "space-y-1")}>
-          <div className="flex items-center justify-between gap-2 text-xs">
+        <div className={cn(ds.learning.progressStack, compact && "space-y-1")}>
+          <div className={ds.learning.progressLabelRow}>
             <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
               <GraduationCap className="h-3.5 w-3.5" aria-hidden />
               Course
             </span>
-            <span className="tabular-nums text-muted-foreground">
+            <span className={cn(ds.typography.caption, "tabular-nums")}>
               {courseCompletedLessons}/{courseTotalLessons} lessons · {coursePercent}%
             </span>
           </div>
-          <AnimatedBar value={coursePercent ?? 0} className="opacity-80" />
+          <PremiumProgressBar value={coursePercent ?? 0} className="opacity-80" />
         </div>
       ) : null}
 
@@ -96,12 +87,12 @@ export function LearningProgressStrip({
         {encouragement ? (
           <motion.p
             key={encouragement}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: GUIDED_STEP_FADE_DURATION_S, ease: guidedStepEase }}
+            initial={getPremiumFadeUpVariants().initial}
+            animate={getPremiumFadeUpVariants().animate}
+            exit={getPremiumFadeUpVariants().exit}
             className={cn(
               "flex items-center gap-1.5 text-xs font-medium text-primary",
+              premiumMotionClassName,
               compact && "justify-center"
             )}
           >

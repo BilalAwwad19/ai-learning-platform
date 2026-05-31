@@ -122,3 +122,96 @@ export const guidedNavOverlayTransition = {
 
 export const guidedStepContentClassName =
   "w-full will-change-[opacity,transform] transform-gpu"
+
+/** Shared GPU layer for opacity/transform-only animations (avoids layout thrash). */
+export const premiumMotionClassName =
+  "transform-gpu will-change-[opacity,transform]"
+
+/** Slight lift — keep within 150–300ms band and ≤6px travel. */
+export const PREMIUM_ENTER_Y = 5
+export const PREMIUM_EXIT_Y = 3
+
+export const premiumProgressTransition = {
+  duration: GUIDED_STEP_FADE_DURATION_S,
+  ease: guidedStepEase,
+} as const
+
+export type PremiumFadeUpOptions = {
+  /** Seconds before enter (stagger). */
+  delay?: number
+}
+
+/** Fade + slight upward motion — sections, tutor messages, coach blocks. */
+export function getPremiumFadeUpVariants(options?: PremiumFadeUpOptions) {
+  const delay = options?.delay ?? 0
+
+  if (reducedMotionActive()) {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1, transition: { duration: 0.12, delay: delay * 0.5 } },
+      exit: { opacity: 0, transition: { duration: 0.1 } },
+    }
+  }
+
+  return {
+    initial: { opacity: 0, y: PREMIUM_ENTER_Y },
+    animate: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: GUIDED_STEP_FADE_DURATION_S,
+        delay,
+        ease: guidedStepEase,
+      },
+    },
+    exit: {
+      opacity: 0,
+      y: PREMIUM_EXIT_Y,
+      transition: { duration: GUIDED_STEP_EXIT_DURATION_S, ease: guidedStepEase },
+    },
+  }
+}
+
+/** Stagger delay for stacked coach / feedback sections (cap keeps total snappy). */
+export function premiumStaggerDelay(index: number, step = 0.045): number {
+  return Math.min(index * step, 0.18)
+}
+
+/** Progress bars: transform-only updates (scaleX), no width reflow. */
+export function progressBarScale(valuePercent: number): number {
+  return Math.min(1, Math.max(0, valuePercent / 100))
+}
+
+/** Completion / milestone cards — fade, lift, micro-scale. */
+export function getCompletionCelebrationVariants() {
+  if (reducedMotionActive()) {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1, transition: { duration: 0.12 } },
+      exit: { opacity: 0, transition: { duration: 0.1 } },
+    }
+  }
+
+  return {
+    initial: { opacity: 0, y: PREMIUM_ENTER_Y, scale: 0.99 },
+    animate: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: {
+        duration: GUIDED_STEP_FADE_DURATION_S,
+        ease: guidedStepEase,
+      },
+    },
+    exit: {
+      opacity: 0,
+      y: PREMIUM_EXIT_Y,
+      transition: { duration: GUIDED_STEP_EXIT_DURATION_S, ease: guidedStepEase },
+    },
+  }
+}
+
+/** Subtle entrance for lesson section body (after step shell is visible). */
+export function getLessonSectionContentVariants() {
+  return getPremiumFadeUpVariants({ delay: GUIDED_STEP_ENTER_DELAY_S * 0.5 })
+}

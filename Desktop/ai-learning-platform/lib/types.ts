@@ -18,6 +18,7 @@ export interface AccountSettings {
   id: string
   email: string
   full_name: string | null
+  avatar_url: string | null
   role: UserRole
 }
 
@@ -119,8 +120,16 @@ export interface ModuleWithLessons extends Module {
 
 export interface CourseCompletionStatus {
   canComplete: boolean
+  /** True when lessons, final project (if required), and sequence rules are satisfied. */
+  isCourseCompleted: boolean
   allLessonsCompleted: boolean
+  finalProjectRequired: boolean
   finalProjectSubmitted: boolean
+  finalProjectReviewed: boolean
+  finalProjectPassed: boolean
+  finalProjectGrade: number | null
+  /** Overall progress toward completion (lessons + final project milestones). */
+  completionPercentage: number
   previousCourseCompleted: boolean
   previousCourseId: string | null
   previousCourseTitle: string | null
@@ -204,11 +213,12 @@ export interface AuthResponse {
 
 export type ProjectSubmissionStatus =
   | 'submitted'
+  | 'pending'
   | 'reviewed'
   | 'approved'
   | 'rejected'
 
-/** Course-page final project brief from `course_final_projects` in Supabase. */
+/** Course-page final project brief (table row and/or detected curriculum lesson). */
 export interface FinalProjectBrief {
   course_id: string
   title: string
@@ -216,6 +226,8 @@ export interface FinalProjectBrief {
   instructions: string
   /** @deprecated Backward compatibility for older rows. */
   requirements?: string
+  /** Curriculum lesson supplying `description` when not using `course_final_projects`. */
+  lesson_id?: string
 }
 
 /** @deprecated Use FinalProjectBrief */
@@ -237,4 +249,12 @@ export interface ProjectSubmission {
 export interface ProjectSubmissionWithStudent extends ProjectSubmission {
   student_name: string | null
   student_email: string | null
+}
+
+export interface Certificate {
+  id: string
+  user_id: string
+  course_id: string
+  grade: number | null
+  created_at: string
 }

@@ -17,7 +17,7 @@ import {
 import type { LessonDifficulty, LessonSection, LessonSectionType } from '@/lib/types'
 import type { TutorLessonPlan, TutorLessonPlanStep } from '@/lib/ai-tutor/types'
 
-export type GuidedPracticeGenerationMode = 'curriculum' | 'fallback'
+export type GuidedPracticeGenerationMode = 'curriculum' | 'safe_fallback'
 
 export type BuildGuidedLessonPlanInput = {
   lessonId: string
@@ -142,7 +142,7 @@ function resolveStablePracticeSections(
 
   return {
     sections: [],
-    mode: 'fallback',
+    mode: 'safe_fallback',
     fallbackMessage: 'No guided sections available after processing; using fallback question.',
   }
 }
@@ -253,7 +253,7 @@ export function buildGuidedLessonPlan(
     practiceGenerationMode,
     practiceFallbackMessage,
     forbiddenConceptsLog:
-      practiceGenerationMode === 'fallback'
+      practiceGenerationMode === 'safe_fallback'
         ? curriculum.allowedTerms
         : undefined,
     steps,

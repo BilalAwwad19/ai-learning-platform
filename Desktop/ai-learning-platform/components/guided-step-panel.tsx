@@ -3,9 +3,11 @@
 import { AlertCircle, BookOpen, ListChecks, Target } from "lucide-react"
 import { LessonMarkdown } from "@/components/lesson-markdown"
 import { Badge } from "@/components/ui/badge"
+import { ds } from "@/lib/design-system"
 import { guidedQuestionTypeLabel } from "@/lib/guided-practice-quality"
 import { resolveStructuredPracticeQuizQuestion } from "@/lib/lesson-sections"
 import type { TutorLessonPlanStep } from "@/lib/ai-tutor/types"
+import { cn } from "@/lib/utils"
 
 export function GuidedStepPanel({
   step,
@@ -26,15 +28,24 @@ export function GuidedStepPanel({
 
   if (!step.bodyMarkdown?.trim()) {
     return (
-      <div className="mt-4 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-6 text-center text-sm text-muted-foreground">
+      <div
+        className={cn(
+          "mt-4 text-center",
+          ds.surface.calloutDashed,
+          ds.alert.warning,
+          ds.learning.panelPad
+        )}
+      >
         <AlertCircle className="mx-auto mb-2 h-6 w-6 text-amber-600" />
-        No content was found in the database for this section.
+        <p className={ds.typography.description}>
+          No content was found in the database for this section.
+        </p>
       </div>
     )
   }
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className={cn("mt-4", ds.learning.stack)}>
       {step.mode === "orientation" && (
         <div className="flex flex-wrap gap-2">
           <Badge variant="secondary" className="gap-1 font-normal">
@@ -51,14 +62,14 @@ export function GuidedStepPanel({
       )}
 
       {step.mode === "core_ideas" && (
-        <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <BookOpen className="h-3.5 w-3.5" />
+        <p className={ds.typography.labelCaps}>
+          <BookOpen className="mr-1.5 inline h-3.5 w-3.5" />
           From your lesson material
         </p>
       )}
 
       {structuredQuestion ? (
-        <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
+        <div className={cn(ds.surface.insetSoft, ds.learning.panelPadCompact, ds.learning.stackTight)}>
           <div className="flex flex-wrap items-center gap-2">
             {structuredQuestion.questionType ? (
               <Badge variant="secondary" className="font-normal">
@@ -72,16 +83,19 @@ export function GuidedStepPanel({
             ) : null}
             <Badge variant="outline">{structuredQuestion.difficulty}</Badge>
           </div>
-          <p className="text-sm font-semibold leading-relaxed">
-            {structuredQuestion.question}
-          </p>
+          <p className={ds.typography.subsectionTitle}>{structuredQuestion.question}</p>
           {structuredQuestion.explanationRef ? (
-            <p className="text-xs text-muted-foreground border-l-2 border-primary/30 pl-2">
+            <p
+              className={cn(
+                ds.typography.caption,
+                "border-l-2 border-primary/30 pl-2"
+              )}
+            >
               From the lesson: {structuredQuestion.explanationRef}
             </p>
           ) : null}
           {structuredQuestion.hints[0] ? (
-            <p className="text-xs text-muted-foreground">
+            <p className={ds.typography.caption}>
               Hint: {structuredQuestion.hints[0]}
             </p>
           ) : null}
@@ -91,24 +105,24 @@ export function GuidedStepPanel({
       )}
 
       {(step.mode === "practice" || step.mode === "quiz") && (
-        <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <ListChecks className="h-3.5 w-3.5" />
+        <p className={ds.typography.labelCaps}>
+          <ListChecks className="mr-1.5 inline h-3.5 w-3.5" />
           {step.mode === "quiz" ? "Quiz section" : "Practice section"} — from database
         </p>
       )}
 
-      {step.mode === "check_understanding" && practiceQuestionsError && (
-        <div className="rounded-lg border border-amber-500/35 bg-amber-500/5 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
-          {practiceQuestionsError}
-        </div>
-      )}
+      {step.mode === "check_understanding" && practiceQuestionsError ? (
+        <div className={ds.alert.warning}>{practiceQuestionsError}</div>
+      ) : null}
 
       {step.mode === "check_understanding" &&
         step.checkQuestions &&
         step.checkQuestions.length > 0 && (
-          <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
-            <p className="text-sm font-semibold">Answer these in your response</p>
-            <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
+          <div className={cn(ds.surface.insetSoft, ds.learning.panelPadCompact, ds.learning.stackTight)}>
+            <p className={ds.typography.subsectionTitle}>
+              Answer these in your response
+            </p>
+            <ol className={cn(ds.typography.body, "list-decimal space-y-2 pl-5")}>
               {step.checkQuestions.map((q) => (
                 <li key={q}>{q}</li>
               ))}

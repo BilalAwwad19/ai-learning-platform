@@ -155,3 +155,71 @@ html.lesson-focus-mode {
 html.lesson-focus-mode.dark {
   background: oklch(0.08 0.015 260);
 }
+
+/* Lesson reading comfort — long-form study sessions */
+.lesson-prose {
+  max-width: 65ch;
+}
+
+.lesson-section-body {
+  --lesson-body-gap: 1.125rem;
+}
+
+.lesson-section-body > * + * {
+  margin-top: var(--lesson-body-gap);
+}
+
+.lesson-section-body p {
+  line-height: 1.75;
+}
+
+.lesson-section-body ul,
+.lesson-section-body ol {
+  padding-left: 1.35rem;
+}
+
+.lesson-section-body li + li {
+  margin-top: 0.35rem;
+}
+
+.lesson-code-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent)
+    transparent;
+}
+
+.lesson-code-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.lesson-code-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
+  border-radius: 3px;
+}
+
+.lesson-code-block pre {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 1rem 1.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.lesson-code-block .lesson-inline-code {
+  font-size: 0.9em;
+}
+
+/* Premium motion — respect reduced motion; compositor-friendly defaults */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

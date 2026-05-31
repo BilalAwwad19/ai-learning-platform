@@ -9,6 +9,7 @@ import {
   FINAL_PROJECTS_BUCKET,
   isAllowedSubmissionFile,
 } from '@/lib/final-projects'
+import { NEW_SUBMISSION_DB_STATUS } from '@/lib/final-project-submission'
 import { verifyAdminAccess } from '@/lib/rbac'
 import type { ProjectSubmissionStatus } from '@/lib/types'
 
@@ -47,6 +48,40 @@ async function requireStudentForCourse(courseId: string) {
   return { supabase, userId: user.id, error: null }
 }
 
+async function insertSubmissionRow(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  payload: Record<string, unknown>
+) {
+  const { data, error } = await supabase
+    .from('project_submissions')
+    .insert(payload)
+    .select('id')
+    .single()
+
+  if (!error) return { data, error: null }
+
+  const message = error.message.toLowerCase()
+
+  if (message.includes('lesson_id') && 'lesson_id' in payload) {
+    const { lesson_id: _lessonId, ...withoutLesson } = payload
+    return supabase
+      .from('project_submissions')
+      .insert(withoutLesson)
+      .select('id')
+      .single()
+  }
+
+  if (message.includes('pending') && payload.status === 'pending') {
+    return supabase
+      .from('project_submissions')
+      .insert({ ...payload, status: NEW_SUBMISSION_DB_STATUS })
+      .select('id')
+      .single()
+  }
+
+  return { data: null, error }
+}
+
 export async function submitFinalProjectAction(
   courseId: string,
   formData: FormData
@@ -58,109 +93,93 @@ export async function submitFinalProjectAction(
     return { success: false, error: authError ?? 'Unauthorized' }
   }
 
-  const title = String(formData.get('title') ?? '').trim()
+  const title = String(formData.get('title') ?? '').trim() || 'Final Project'
   const description = String(formData.get('description') ?? '').trim()
+  const lessonId = String(formData.get('lesson_id') ?? '').trim() || null
   const file = formData.get('file')
-
-  if (!title) {
-    return { success: false, error: 'Project title is required' }
-  }
 
   const { data: existing } = await supabase
     .from('project_submissions')
-    .select('id, file_url, status')
+    .select('id')
     .eq('user_id', userId)
     .eq('course_id', courseId)
     .maybeSingle()
 
-  const hasNewFile = file instanceof File && file.size > 0
+  if (existing?.id) {
+    return {
+      success: false,
+      error: 'You have already submitted your final project.',
+    }
+  }
 
-  if (!hasNewFile && !existing) {
+  if (!(file instanceof File) || file.size === 0) {
     return { success: false, error: 'Please attach a project file' }
   }
 
-  if (hasNewFile && !isAllowedSubmissionFile(file as File)) {
+  if (!isAllowedSubmissionFile(file)) {
     return {
       success: false,
       error: `Allowed file types: ${ALLOWED_SUBMISSION_EXTENSIONS.join(', ')}`,
     }
   }
 
-  if (existing && existing.status !== 'submitted') {
+  if (file.size > MAX_FILE_BYTES) {
+    return { success: false, error: 'File must be 15 MB or smaller' }
+  }
+
+  const storagePath = buildSubmissionStoragePath(userId, file.name)
+
+  const { error: uploadError } = await supabase.storage
+    .from(FINAL_PROJECTS_BUCKET)
+    .upload(storagePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+    })
+
+  if (uploadError) {
+    console.error('[final-project] upload:', uploadError)
     return {
       success: false,
-      error: 'Your submission has been reviewed and can no longer be changed',
+      error: uploadError.message.includes('Bucket not found')
+        ? 'Storage bucket "final-projects" is not configured. Ask an admin to run the final-projects migration.'
+        : uploadError.message,
     }
   }
 
-  let storagePath = existing?.file_url ?? ''
-
-  if (hasNewFile) {
-    const uploadFile = file as File
-    if (uploadFile.size > MAX_FILE_BYTES) {
-      return { success: false, error: 'File must be 15 MB or smaller' }
-    }
-
-    storagePath = buildSubmissionStoragePath(userId, uploadFile.name)
-
-    const { error: uploadError } = await supabase.storage
-      .from(FINAL_PROJECTS_BUCKET)
-      .upload(storagePath, uploadFile, {
-        cacheControl: '3600',
-        upsert: false,
-      })
-
-    if (uploadError) {
-      console.error('[final-project] upload:', uploadError)
-      return {
-        success: false,
-        error: uploadError.message.includes('Bucket not found')
-          ? 'Storage bucket "final-projects" is not configured. Ask an admin to run the final-projects migration.'
-          : uploadError.message,
-      }
-    }
-
-    if (existing?.file_url && existing.file_url !== storagePath) {
-      await supabase.storage
-        .from(FINAL_PROJECTS_BUCKET)
-        .remove([existing.file_url])
-        .catch(() => {})
-    }
-
-  }
-
-  if (!storagePath) {
-    return { success: false, error: 'Please attach a project file' }
-  }
-
-  const payload = {
+  const insertPayload: Record<string, unknown> = {
+    user_id: userId,
+    course_id: courseId,
     title,
     description,
     file_url: storagePath,
-    status: 'submitted' as const,
+    status: NEW_SUBMISSION_DB_STATUS,
     feedback: null,
     grade: null,
   }
 
-  const { error: dbError } = existing
-    ? await supabase
-        .from('project_submissions')
-        .update(payload)
-        .eq('id', existing.id)
-    : await supabase.from('project_submissions').insert({
-        user_id: userId,
-        course_id: courseId,
-        ...payload,
-      })
+  if (lessonId) {
+    insertPayload.lesson_id = lessonId
+  }
 
-  if (dbError) {
+  const { data: inserted, error: dbError } = await insertSubmissionRow(
+    supabase,
+    insertPayload
+  )
+
+  if (dbError || !inserted?.id) {
     await supabase.storage.from(FINAL_PROJECTS_BUCKET).remove([storagePath])
-    console.error('[final-project] save submission:', dbError)
-    return { success: false, error: dbError.message }
+    console.error('[final-project] save submission:', dbError?.message)
+    return {
+      success: false,
+      error: dbError?.message ?? 'Could not save submission',
+    }
   }
 
   revalidatePath(`/courses/${courseId}`)
   revalidatePath(`/courses/${courseId}/final-project`)
+  if (lessonId) {
+    revalidatePath(`/courses/${courseId}/lessons/${lessonId}`)
+  }
   revalidatePath('/admin/final-projects')
 
   return { success: true }
@@ -181,6 +200,7 @@ export async function reviewProjectSubmissionAction(input: {
 
   if (
     input.status !== 'submitted' &&
+    input.status !== 'pending' &&
     input.status !== 'reviewed' &&
     input.status !== 'approved' &&
     input.status !== 'rejected'
@@ -195,10 +215,13 @@ export async function reviewProjectSubmissionAction(input: {
     return { success: false, error: 'Grade must be between 0 and 100' }
   }
 
+  const dbStatus =
+    input.status === 'pending' ? NEW_SUBMISSION_DB_STATUS : input.status
+
   const { error } = await supabase
     .from('project_submissions')
     .update({
-      status: input.status,
+      status: dbStatus,
       feedback: input.feedback.trim() || null,
       grade: input.grade,
     })
@@ -212,7 +235,9 @@ export async function reviewProjectSubmissionAction(input: {
 
   revalidatePath('/admin/final-projects')
   revalidatePath(`/admin/final-projects/${input.courseId}`)
+  revalidatePath(`/admin/final-projects/submissions/${input.submissionId}`)
   revalidatePath(`/courses/${input.courseId}/final-project`)
+  revalidatePath(`/courses/${input.courseId}`)
 
   return { success: true }
 }

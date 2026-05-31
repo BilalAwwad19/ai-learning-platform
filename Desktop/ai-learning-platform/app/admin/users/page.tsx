@@ -1,5 +1,5 @@
 import { DashboardPageShell } from '@/components/dashboard-page-shell'
-import { UsersManager } from '@/components/admin/users-manager'
+import { LazyUsersManager } from '@/components/admin/lazy/admin-lazy-chunks'
 import { fetchAdminProfiles } from '@/lib/admin-data'
 import { createClient } from '@/lib/supabase/server'
 
@@ -19,7 +19,7 @@ export default async function AdminUsersPage() {
         </p>
       )}
 
-      <UsersManager users={users} />
+      <LazyUsersManager users={users} />
     </DashboardPageShell>
   )
 }

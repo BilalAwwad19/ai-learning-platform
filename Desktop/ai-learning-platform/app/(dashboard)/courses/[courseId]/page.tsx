@@ -47,15 +47,23 @@ export default async function CoursePage({ params }: CoursePageProps) {
     course = await enrichCourseWithCompletion(supabase, user.id, course)
   }
 
-  const finalProject = await fetchCourseFinalProject(supabase, courseId)
+  const finalProject = await fetchCourseFinalProject(supabase, courseId, {
+    course,
+  })
   const submission = user
     ? await fetchUserProjectSubmission(supabase, user.id, courseId)
     : null
 
   const defaultCompletion = {
     canComplete: false,
+    isCourseCompleted: false,
     allLessonsCompleted: false,
+    finalProjectRequired: Boolean(finalProject?.lesson_id),
     finalProjectSubmitted: Boolean(submission),
+    finalProjectReviewed: false,
+    finalProjectPassed: false,
+    finalProjectGrade: submission?.grade ?? null,
+    completionPercentage: course.progress ?? 0,
     previousCourseCompleted: true,
     previousCourseId: null,
     previousCourseTitle: null,

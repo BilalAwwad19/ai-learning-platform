@@ -12,15 +12,12 @@ import {
   ChevronDown,
   CheckCircle2,
   Circle,
-  Lightbulb,
   Loader2,
-  MessageSquareText,
   Maximize2,
   Minimize2,
   PanelRightOpen,
   Send,
   Sparkles,
-  Target,
 } from "lucide-react"
 import {
   forwardRef,
@@ -41,6 +38,10 @@ import {
   GuidedStepPanel,
   getAnswerPlaceholder,
 } from "@/components/guided-step-panel"
+import { TutorCoachThread } from "@/components/tutor-coach-thread"
+import { TutorThinkingIndicator } from "@/components/tutor-thinking-indicator"
+import { TutorFeedbackError } from "@/components/tutor-feedback-error"
+import { TutorFeedbackPanel } from "@/components/tutor-feedback-panel"
 import { LessonEmptyState } from "@/components/lesson-content-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -66,14 +67,24 @@ import type {
   TutorLastFeedbackPayload,
   TutorUiBootstrap,
 } from "@/lib/ai-tutor/user-lesson-state"
+import { PremiumProgressBar } from "@/components/premium-progress-bar"
 import {
+  getPremiumFadeUpVariants,
   GUIDED_STEP_ENTER_DELAY_S,
   GUIDED_STEP_FADE_DURATION_S,
   GUIDED_STEP_EXIT_DURATION_S,
   guidedStepContentClassName,
   guidedStepEase,
 } from "@/lib/guided-step-transition"
-import { pickEncouragement } from "@/lib/learning-encouragement"
+import { pickEncouragementUnique } from "@/lib/learning-encouragement"
+import { LESSON_MASTERY_PASS_THRESHOLD } from "@/lib/tutor/mastery-constants"
+import { inferTutorStatusFromPayload } from "@/lib/tutor/tutor-response-display"
+import { buildTutorUIState } from "@/lib/tutor/tutor-feedback-presenter"
+import {
+  pickTutorThinkingMessage,
+  waitForTutorReveal,
+} from "@/lib/tutor/tutor-reveal-timing"
+import { resolveStructuredPracticeQuizQuestion } from "@/lib/lesson-sections"
 import { notify } from "@/lib/notify"
 import { syncTutorProgressStep } from "@/lib/tutor/lesson-navigation-client"
 import {
@@ -86,6 +97,7 @@ import {
   type TutorClientSessionSnapshot,
   type TutorStepFeedbackSnapshot,
 } from "@/lib/tutor/tutor-session-client-state"
+import { ds } from "@/lib/design-system"
 import { cn } from "@/lib/utils"
 
 type TutorApiResponse = {
@@ -98,6 +110,26 @@ type TutorApiResponse = {
   should_advance: boolean
   hint: string
   evaluation_source: "openai" | "rule"
+  status: "correct" | "partial" | "wrong"
+  encouragement?: string
+  attempt_count?: number
+}
+
+function resolveTutorStepQuestion(step: TutorLessonPlanStep): string {
+  if (step.mode === "practice" || step.mode === "quiz") {
+    const structured = resolveStructuredPracticeQuizQuestion({
+      sectionType: step.mode,
+      content: step.bodyMarkdown,
+      explanationText: step.objective,
+      lessonTitle: step.title,
+    })
+    if (structured.question?.trim()) return structured.question.trim()
+  }
+  const objective = step.objective?.trim()
+  if (objective) {
+    return objective.length > 220 ? `${objective.slice(0, 217).trim()}…` : objective
+  }
+  return step.title?.trim() || `Step ${step.stepNumber}`
 }
 
 type RecommendationPayload = {
@@ -107,7 +139,11 @@ type RecommendationPayload = {
 }
 
 function stepFeedbackToApiResponse(f: TutorStepFeedbackSnapshot): TutorApiResponse {
-  return { ...f }
+  const score = f.score
+  return {
+    ...f,
+    status: inferTutorStatusFromPayload({ score }),
+  }
 }
 
 function buildInitialSessionView(
@@ -172,21 +208,21 @@ function clampStep(n: number, total: number): number {
   return Math.min(Math.max(1, Math.floor(n)), total)
 }
 
-const MASTERY_THRESHOLD = 70
-
 function restoredToResult(f: TutorLastFeedbackPayload): TutorApiResponse {
   const parsedNextStep =
     Number.parseInt(String(f.next_step).match(/\d+/)?.[0] ?? "", 10) || f.step_number
+  const score = f.score
   return {
     feedback: f.feedback,
     evaluation: f.evaluation,
-    score: f.score,
+    score,
     current_step: f.step_number,
     next_step: parsedNextStep,
     next_step_label: f.next_step,
     should_advance: f.should_advance,
     hint: f.hint,
     evaluation_source: "openai",
+    status: score >= 10 ? "correct" : score >= 6 ? "partial" : "wrong",
   }
 }
 
@@ -198,16 +234,7 @@ function AnimatedLessonProgress({
   complete: boolean
 }) {
   const pct = complete ? 100 : Math.min(100, Math.max(0, value))
-  return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-      <motion.div
-        className="h-full rounded-full bg-gradient-to-r from-primary to-primary/80"
-        initial={false}
-        animate={{ width: `${pct}%` }}
-        transition={{ type: "spring", stiffness: 140, damping: 24 }}
-      />
-    </div>
-  )
+  return <PremiumProgressBar value={pct} />
 }
 
 function StepNav({
@@ -341,6 +368,7 @@ export const LessonAiLearningMode = forwardRef<
     }
   )
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [isStepTransitioning, setIsStepTransitioning] = useState(false)
   const [answerHistory, setAnswerHistory] = useState(initialSessionView.answerHistory)
   const [streakCount, setStreakCount] = useState(initialSessionView.streakCount)
@@ -349,6 +377,9 @@ export const LessonAiLearningMode = forwardRef<
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [lastResult, setLastResult] = useState<TutorApiResponse | null>(() =>
     initialStepResult ? stepFeedbackToApiResponse(initialStepResult) : null
+  )
+  const [lastSubmittedAnswer, setLastSubmittedAnswer] = useState<string | null>(
+    null
   )
   const [stepStartedAt, setStepStartedAt] = useState<number>(() => Date.now())
 
@@ -366,6 +397,8 @@ export const LessonAiLearningMode = forwardRef<
   const sessionHydratedRef = useRef(false)
   const submitInFlightRef = useRef(false)
   const lastSubmitAtRef = useRef(0)
+  const recentTutorPhrasesRef = useRef<string[]>([])
+  const [thinkingMessage, setThinkingMessage] = useState("")
   const stepSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -723,6 +756,11 @@ export const LessonAiLearningMode = forwardRef<
 
   const stepDef = steps.find((s) => s.stepNumber === currentStep)
 
+  useEffect(() => {
+    setLastSubmittedAnswer(null)
+    setStepStartedAt(Date.now())
+  }, [currentStep])
+
   const progressPercent =
     totalSteps > 0
       ? (Math.min(furthestStepReached, totalSteps) / totalSteps) * 100
@@ -731,6 +769,7 @@ export const LessonAiLearningMode = forwardRef<
 
   async function transitionToStep(nextStep: number): Promise<void> {
     setIsStepTransitioning(true)
+    setLastSubmittedAnswer(null)
     await new Promise((resolve) =>
       setTimeout(
         resolve,
@@ -738,7 +777,6 @@ export const LessonAiLearningMode = forwardRef<
       )
     )
     applyStepView(nextStep)
-    setStepStartedAt(Date.now())
     setIsStepTransitioning(false)
   }
 
@@ -846,7 +884,10 @@ export const LessonAiLearningMode = forwardRef<
         Math.min(totalSteps, Math.max(f, nextStep))
       )
       if (embeddedFlow) {
-        embeddedFlow.onAdvance()
+        window.setTimeout(
+          () => embeddedFlow.onAdvance(),
+          Math.round((GUIDED_STEP_EXIT_DURATION_S + 0.12) * 1000)
+        )
       } else if (nextStep <= totalSteps && nextStep > submittedStep) {
         void transitionToStep(nextStep)
       }
@@ -883,13 +924,20 @@ export const LessonAiLearningMode = forwardRef<
     }
 
     submitInFlightRef.current = true
+    const submitStartedAt = Date.now()
+    setThinkingMessage(pickTutorThinkingMessage(text.slice(0, 32)))
     setIsSubmitting(true)
+    setSubmitError(null)
+    setLastResult(null)
     setFeedbackOpen(true)
+    setLastSubmittedAnswer(text)
 
     try {
       const step = steps.find((item) => item.stepNumber === submittedStep)
       if (!step) {
-        notify.error("Guided practice", "Current step was not found.")
+        const msg = "This step is no longer available. Refresh the page and try again."
+        setSubmitError(msg)
+        notify.error("Guided practice", msg)
         return
       }
       const nextAttempt = (attemptCountRef.current[submittedStep] ?? 0) + 1
@@ -924,14 +972,36 @@ export const LessonAiLearningMode = forwardRef<
         }),
       })
       if (!sessionRes.ok) {
-        notify.error("Guided practice", `Evaluation failed (HTTP ${sessionRes.status}).`)
+        const msg =
+          sessionRes.status >= 500
+            ? "The tutor service is temporarily unavailable. Please try again shortly."
+            : "We couldn't evaluate your answer. Check your connection and try again."
+        setSubmitError(msg)
+        notify.error("Guided practice", msg)
         return
       }
-      const sessionPayload = (await sessionRes.json()) as {
-        ui: TutorApiResponse & { status: "correct" | "partial" | "wrong" }
-        nextDifficulty: SessionDifficulty
+      let sessionPayload: {
+        ui?: TutorApiResponse & { status: "correct" | "partial" | "wrong" }
+        nextDifficulty?: SessionDifficulty
         progress?: PersistedTutorProgress | null
       }
+      try {
+        sessionPayload = await sessionRes.json()
+      } catch {
+        const msg =
+          "Received an unexpected response from the tutor. Please try submitting again."
+        setSubmitError(msg)
+        notify.error("Guided practice", msg)
+        return
+      }
+      if (!sessionPayload?.ui?.feedback) {
+        const msg =
+          "Tutor feedback was empty. Please try again — your answer was not graded."
+        setSubmitError(msg)
+        notify.error("Guided practice", msg)
+        return
+      }
+      const engineStatus = sessionPayload.ui.status
       const result: TutorApiResponse = {
         feedback: sessionPayload.ui.feedback,
         evaluation: sessionPayload.ui.evaluation,
@@ -942,8 +1012,10 @@ export const LessonAiLearningMode = forwardRef<
         should_advance: sessionPayload.ui.should_advance,
         hint: sessionPayload.ui.hint,
         evaluation_source: sessionPayload.ui.evaluation_source,
+        status: engineStatus,
+        encouragement: sessionPayload.ui.encouragement,
+        attempt_count: sessionPayload.ui.attempt_count,
       }
-      const engineStatus = sessionPayload.ui.status
 
       const clearedDrafts = { ...stepDraftsRef.current, [submittedStep]: "" }
       const updatedFeedback = {
@@ -955,7 +1027,6 @@ export const LessonAiLearningMode = forwardRef<
       setStepDrafts(clearedDrafts)
       setStepFeedback(updatedFeedback)
       setUserInput("")
-      setLastResult(result)
       setFeedback(result.feedback)
       setHintShown(Boolean(result.hint))
       setAnswerHistory((prev) => [
@@ -971,6 +1042,7 @@ export const LessonAiLearningMode = forwardRef<
       ])
 
       let encouragementText: string | undefined
+      const recent = recentTutorPhrasesRef.current
       // Cosmetic engagement only — not tutor evaluation logic.
       if (engineStatus === "correct") {
         const nextStreak = streakCount + 1
@@ -979,8 +1051,18 @@ export const LessonAiLearningMode = forwardRef<
         setXpPoints((prev) => prev + 10 + streakBonus)
         encouragementText =
           nextStreak >= 3
-            ? pickEncouragement({ kind: "streak", streak: nextStreak })
-            : pickEncouragement({ kind: "correct", streak: nextStreak })
+            ? pickEncouragementUnique(
+                { kind: "streak", streak: nextStreak },
+                recent
+              )
+            : pickEncouragementUnique(
+                { kind: "correct", streak: nextStreak },
+                recent
+              )
+        setEncouragement(encouragementText)
+      } else if (engineStatus === "partial") {
+        setStreakCount(0)
+        encouragementText = pickEncouragementUnique({ kind: "partial" }, recent)
         setEncouragement(encouragementText)
       } else {
         setStreakCount(0)
@@ -994,7 +1076,7 @@ export const LessonAiLearningMode = forwardRef<
       )
       let nextMastery = masteryScore
       let nextFurthest = furthestStepReached
-      let nextFlowComplete = flowComplete
+      let nextFlowComplete: boolean = flowComplete
       let nextCompletedSteps = completedStepNumbers
 
       if (sessionPayload.progress) {
@@ -1018,7 +1100,7 @@ export const LessonAiLearningMode = forwardRef<
         ) {
           notify.info(
             "Almost there",
-            `Reach ${MASTERY_THRESHOLD}% mastery to complete this lesson.`
+            `Reach ${LESSON_MASTERY_PASS_THRESHOLD}% mastery to complete this lesson.`
           )
         }
       }
@@ -1030,7 +1112,7 @@ export const LessonAiLearningMode = forwardRef<
         )
         setFurthestStepReached((f) => Math.max(f, nextFurthest))
         if (!encouragementText) {
-          encouragementText = pickEncouragement({ kind: "advance" })
+          encouragementText = pickEncouragementUnique({ kind: "advance" }, recent)
           setEncouragement(encouragementText)
         }
         if (result.should_advance && engineStatus === "correct") {
@@ -1052,100 +1134,93 @@ export const LessonAiLearningMode = forwardRef<
 
       persistClientSnapshotNow()
 
+      await waitForTutorReveal(submitStartedAt)
+
+      const presentationEncouragement = encouragementText ?? result.encouragement
+      setLastResult({
+        ...result,
+        encouragement: presentationEncouragement,
+      })
+
+      const trackPhrase = (phrase: string | undefined) => {
+        if (!phrase?.trim()) return
+        const next = [...recentTutorPhrasesRef.current, phrase.trim()].slice(-8)
+        recentTutorPhrasesRef.current = next
+      }
+      trackPhrase(encouragementText)
+      const uiPreview = buildTutorUIState(
+        {
+          status: engineStatus,
+          feedback: result.feedback,
+          evaluation: result.evaluation,
+          hint: result.hint,
+          shouldAdvance: result.should_advance,
+          nextStepLabel: result.next_step_label,
+          attemptCount: result.attempt_count ?? nextAttempt,
+          encouragement: presentationEncouragement,
+        },
+        { recentPhrases: recentTutorPhrasesRef.current }
+      )
+      trackPhrase(uiPreview.headline)
+      trackPhrase(uiPreview.encouragement)
+
       if (result.should_advance) {
-        notify.success("Step complete", "Moving to the next section.")
+        notify.success("Nice work", "When you're ready, continue to the next part.")
+      } else if (engineStatus === "correct") {
+        notify.success("Got it", "Your answer looks good — check the note below.")
       } else {
         notify.info(
-          "Feedback ready",
-          "Review the tutor notes and try refining your answer."
+          "Let's refine this",
+          "Read the tutor note and try a small revision."
         )
       }
     } catch (engineErr) {
       console.error("[guided-practice] evaluation error", engineErr)
       const detail =
         engineErr instanceof Error ? engineErr.message : "Evaluation error"
-      notify.error("Guided practice", `${detail}. Try again.`)
+      const msg = `${detail}. Try again in a moment.`
+      setSubmitError(msg)
+      notify.error("Guided practice", msg)
     } finally {
       submitInFlightRef.current = false
       setIsSubmitting(false)
     }
   }
 
+  const feedbackPresentation = lastResult
+    ? {
+        status: inferTutorStatusFromPayload(lastResult),
+        feedback: lastResult.feedback,
+        evaluation: lastResult.evaluation,
+        hint: hintShown ? lastResult.hint : undefined,
+        shouldAdvance: lastResult.should_advance,
+        nextStepLabel: lastResult.next_step_label,
+        score: lastResult.score,
+        attemptCount: lastResult.attempt_count ?? attemptCount,
+        encouragement: lastResult.encouragement,
+        question: stepDef ? resolveTutorStepQuestion(stepDef) : undefined,
+        isFinalStep:
+          lastResult.should_advance && lastResult.next_step >= totalSteps,
+      }
+    : null
+
   const feedbackBody =
-    lastResult && (
-      <div className="space-y-4 pb-4">
-        <div className="flex justify-center py-2">
-          <div className="relative flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 border-primary/30 bg-gradient-to-b from-primary/10 to-transparent shadow-inner">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Score
-            </span>
-            <span className="text-3xl font-bold tabular-nums">
-              {lastResult.score}
-            </span>
-            <span className="text-xs text-muted-foreground">/10</span>
-          </div>
-        </div>
-
-        <Card className="overflow-hidden border-border/80 shadow-none">
-          <CardHeader className="space-y-1 border-b border-border/60 bg-muted/30 pb-3">
-            <div className="flex items-center gap-2 text-primary">
-              <MessageSquareText className="h-4 w-4" />
-              <CardTitle className="text-base">Feedback</CardTitle>
-            </div>
-            <CardDescription>What worked and what to refine</CardDescription>
-          </CardHeader>
-          <CardContent className="max-h-[40vh] overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap pt-4">
-              {feedback || "—"}
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden border-border/80 shadow-none">
-          <CardHeader className="space-y-1 border-b border-border/60 bg-muted/30 pb-3">
-            <div className="flex items-center gap-2 text-primary">
-              <Target className="h-4 w-4" />
-              <CardTitle className="text-base">Evaluation</CardTitle>
-            </div>
-            <CardDescription>Against this step&apos;s objective</CardDescription>
-          </CardHeader>
-          <CardContent className="max-h-[35vh] overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap pt-4">
-            {lastResult.evaluation || "—"}
-          </CardContent>
-        </Card>
-
-        {lastResult.next_step ? (
-          <Card className="border-dashed border-border/80 shadow-none bg-muted/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                What&apos;s next
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm pb-4 pt-0">
-              {lastResult.next_step_label || `Step ${lastResult.next_step}`}
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {hintShown && lastResult.hint ? (
-          <Card className="border-amber-500/35 bg-gradient-to-br from-amber-500/[0.08] to-transparent shadow-none">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200">
-                <Lightbulb className="h-5 w-5 shrink-0" />
-                <CardTitle className="text-base">Hint</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm leading-relaxed whitespace-pre-wrap">
-              {lastResult.hint}
-            </CardContent>
-          </Card>
-        ) : null}
+    feedbackPresentation && (
+      <div className="pb-4">
+        <TutorFeedbackPanel
+          presentation={feedbackPresentation}
+          score={feedbackPresentation.score}
+          recentPhrases={recentTutorPhrasesRef.current}
+        />
       </div>
     )
 
-  if (!guidedHasContent) {
+  if (!guidedHasContent || totalSteps === 0) {
     return (
       <LessonEmptyState
         className={className}
         message="No guided practice available for this lesson"
+        description="This lesson does not have practice steps yet. Return to the course or try another lesson."
       />
     )
   }
@@ -1293,7 +1368,7 @@ export const LessonAiLearningMode = forwardRef<
                 </CardHeader>
                 <CardContent className="space-y-4 text-sm">
                   <p className="text-muted-foreground">
-                    Score: {masteryScore}% (threshold {MASTERY_THRESHOLD}%)
+                    Score: {masteryScore}% (threshold {LESSON_MASTERY_PASS_THRESHOLD}%)
                   </p>
                   <div>
                     <p className="font-medium">Concepts learned</p>
@@ -1360,37 +1435,9 @@ export const LessonAiLearningMode = forwardRef<
               {stepDef ? (
                 <motion.div
                   key={`guided-step-${stepDef.stepNumber}`}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    transition: {
-                      opacity: {
-                        duration: GUIDED_STEP_FADE_DURATION_S,
-                        delay: GUIDED_STEP_ENTER_DELAY_S,
-                        ease: guidedStepEase,
-                      },
-                      y: {
-                        duration: GUIDED_STEP_FADE_DURATION_S + 0.04,
-                        delay: GUIDED_STEP_ENTER_DELAY_S,
-                        ease: guidedStepEase,
-                      },
-                    },
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: -6,
-                    transition: {
-                      opacity: {
-                        duration: GUIDED_STEP_EXIT_DURATION_S,
-                        ease: guidedStepEase,
-                      },
-                      y: {
-                        duration: GUIDED_STEP_EXIT_DURATION_S + 0.02,
-                        ease: guidedStepEase,
-                      },
-                    },
-                  }}
+                  initial={getPremiumFadeUpVariants({ delay: GUIDED_STEP_ENTER_DELAY_S }).initial}
+                  animate={getPremiumFadeUpVariants({ delay: GUIDED_STEP_ENTER_DELAY_S }).animate}
+                  exit={getPremiumFadeUpVariants().exit}
                   className={guidedStepContentClassName}
                 >
                   <GuidedStepPanel
@@ -1398,7 +1445,19 @@ export const LessonAiLearningMode = forwardRef<
                     practiceQuestionsError={practiceQuestionsError}
                   />
                 </motion.div>
-              ) : null}
+              ) : (
+                <div
+                  className={cn(
+                    guidedStepContentClassName,
+                    ds.surface.calloutDashed,
+                    ds.learning.panelPad
+                  )}
+                >
+                  <p className={ds.typography.description}>
+                    This step could not be loaded. Refresh the page or use the step tabs to pick another section.
+                  </p>
+                </div>
+              )}
             </AnimatePresence>
             ) : null}
 
@@ -1424,56 +1483,66 @@ export const LessonAiLearningMode = forwardRef<
               </details>
             ) : null}
 
-            {!suppressSessionChrome ? (
-            <div
-              className={cn(
-                "mt-4 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground/90",
-                isFocusMode && "hidden"
-              )}
-            >
-              Rule-based tutor mode: instant local feedback, no AI API calls.
-            </div>
-            ) : null}
           </div>
         </div>
 
-        {(isFocusMode || suppressSessionChrome) && (isSubmitting || lastResult) && (
-          <div className="shrink-0 border-t border-border/60 bg-muted/25 px-4 py-3 md:px-6 max-h-[min(40vh,320px)] overflow-y-auto">
+        {(isFocusMode || suppressSessionChrome) &&
+        (isSubmitting || lastResult || lastSubmittedAnswer) ? (
+          <div
+            className="shrink-0 border-t border-border/60 bg-muted/20 px-4 py-4 md:px-6 max-h-[min(48vh,380px)] overflow-y-auto overscroll-contain"
+            style={{ minHeight: "9.5rem" }}
+          >
             <div className={cn("mx-auto w-full", isFocusMode ? "max-w-3xl" : "max-w-2xl")}>
-              {isSubmitting ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Reviewing your answer…
-                </div>
-              ) : lastResult ? (
-                <div className="space-y-3 text-sm">
-                  <p className="font-medium text-primary">
-                    Score {lastResult.score}/10
-                    {lastResult.should_advance
-                      ? " · Section complete"
-                      : " · Keep refining"}
-                  </p>
-                  <p className="whitespace-pre-wrap leading-relaxed">
-                    {lastResult.feedback}
-                  </p>
-                  {lastResult.hint ? (
-                    <p className="text-amber-800 dark:text-amber-200">
-                      {lastResult.hint}
-                    </p>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setFeedbackOpen(true)}
+              <AnimatePresence mode="wait" initial={false}>
+                {isSubmitting ? (
+                  <TutorThinkingIndicator
+                    key="tutor-thinking"
+                    message={thinkingMessage || "Reading your answer…"}
+                  />
+                ) : submitError ? (
+                  <TutorFeedbackError
+                    key="tutor-submit-error-inline"
+                    message={submitError}
+                    onDismiss={() => setSubmitError(null)}
+                  />
+                ) : feedbackPresentation ? (
+                  <motion.div
+                    key={`tutor-feedback-${currentStep}-${lastResult?.score}`}
+                    initial={getPremiumFadeUpVariants().initial}
+                    animate={getPremiumFadeUpVariants().animate}
+                    exit={getPremiumFadeUpVariants().exit}
+                    className="space-y-3"
                   >
-                    View full feedback
-                  </Button>
-                </div>
-              ) : null}
+                    <TutorCoachThread
+                      userAnswer={lastSubmittedAnswer ?? undefined}
+                      presentation={feedbackPresentation}
+                      score={feedbackPresentation.score}
+                      recentPhrases={recentTutorPhrasesRef.current}
+                    />
+                    {!suppressSessionChrome ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setFeedbackOpen(true)}
+                      >
+                        View full feedback
+                      </Button>
+                    ) : null}
+                  </motion.div>
+                ) : lastSubmittedAnswer ? (
+                  <TutorFeedbackError
+                    key="tutor-empty-feedback-inline"
+                    onDismiss={() => {
+                      setSubmitError(null)
+                      setLastSubmittedAnswer(null)
+                    }}
+                  />
+                ) : null}
+              </AnimatePresence>
             </div>
           </div>
-        )}
+        ) : null}
 
         {!flowComplete ? (
         <footer
@@ -1575,8 +1644,24 @@ export const LessonAiLearningMode = forwardRef<
                 <Loader2 className="h-10 w-10 animate-spin opacity-70" />
                 Reviewing your answer…
               </div>
+            ) : submitError ? (
+              <div className="py-6">
+                <TutorFeedbackError
+                  message={submitError}
+                  onDismiss={() => setSubmitError(null)}
+                />
+              </div>
             ) : lastResult ? (
               feedbackBody
+            ) : lastSubmittedAnswer ? (
+              <div className="py-6">
+                <TutorFeedbackError
+                  onDismiss={() => {
+                    setSubmitError(null)
+                    setLastSubmittedAnswer(null)
+                  }}
+                />
+              </div>
             ) : (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 Submit your answer to see tutor feedback for this section.

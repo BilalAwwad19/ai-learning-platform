@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { DashboardPageShell } from '@/components/dashboard-page-shell'
-import { CourseCurriculumEditor } from '@/components/admin/course-curriculum-editor'
+import { LazyCourseCurriculumEditor } from '@/components/admin/lazy/admin-lazy-chunks'
 import { CourseForm } from '@/components/admin/course-form'
 import { fetchAdminCourseDetail } from '@/lib/admin-data'
 import { createClient } from '@/lib/supabase/server'
@@ -47,7 +47,7 @@ export default async function AdminCourseDetailPage({
         />
       </section>
 
-      <CourseCurriculumEditor course={course} />
+      <LazyCourseCurriculumEditor course={course} />
     </DashboardPageShell>
   )
 }

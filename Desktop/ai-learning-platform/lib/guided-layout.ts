@@ -8,7 +8,8 @@ export const GUIDED_LAYOUT_GUTTER = "px-4 md:px-6"
 
 export const GUIDED_STAGE_SCROLL_MAX = "max-h-[min(56vh,32rem)]"
 
-export const GUIDED_STAGE_BODY_PADDING = "px-4 py-5 md:px-6 md:py-6"
+/** Align with ds.learning.panelPad / ds.learning.gutter */
+export const GUIDED_STAGE_BODY_PADDING = "px-4 py-4 md:px-5 md:py-5"
 
 export const GUIDED_STAGE_HEADER_PADDING = "px-4 py-3 md:px-5 md:py-4"
 

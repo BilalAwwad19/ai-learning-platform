@@ -1,10 +1,5 @@
-import { CourseGridSkeleton, PageHeaderSkeleton } from '@/components/page-skeleton'
+import { DashboardLoadingSkeleton } from '@/components/dashboard-loading-skeleton'
 
 export default function CoursesLoading() {
-  return (
-    <div className="p-6 space-y-6">
-      <PageHeaderSkeleton />
-      <CourseGridSkeleton />
-    </div>
-  )
+  return <DashboardLoadingSkeleton />
 }

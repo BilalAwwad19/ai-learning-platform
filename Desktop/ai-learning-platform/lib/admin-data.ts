@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchCourseWithCurriculum } from '@/lib/courses'
+import { fetchCourseWithCurriculumForAdmin } from '@/lib/courses'
 import type { CourseWithModules, UserRole } from '@/lib/types'
 
 export interface AdminCourseRow {
@@ -94,11 +94,38 @@ export async function fetchAdminCourses(
   return { data: data ?? [] }
 }
 
+export async function fetchAdminCourseTitle(
+  supabase: SupabaseClient,
+  courseId: string
+): Promise<{ data: { id: string; title: string } | null; error?: string }> {
+  const { data, error } = await supabase
+    .from('courses')
+    .select('id, title')
+    .eq('id', courseId)
+    .maybeSingle()
+
+  if (error) {
+    console.error('[admin] course title fetch error:', error)
+    return { data: null, error: error.message }
+  }
+
+  if (!data) {
+    return { data: null }
+  }
+
+  return {
+    data: {
+      id: data.id,
+      title: data.title?.trim() || 'Untitled course',
+    },
+  }
+}
+
 export async function fetchAdminCourseDetail(
   supabase: SupabaseClient,
   courseId: string
 ): Promise<{ data: CourseWithModules | null; error?: string }> {
-  const course = await fetchCourseWithCurriculum(supabase, courseId)
+  const course = await fetchCourseWithCurriculumForAdmin(supabase, courseId)
   if (!course) {
     return { data: null, error: 'Course not found' }
   }
@@ -280,18 +307,21 @@ export interface AdminPlatformStats {
 export async function fetchAdminPlatformStats(
   supabase: SupabaseClient
 ): Promise<{ data: AdminPlatformStats; error?: string }> {
-  const [profilesRes, coursesRes, enrollmentsRes, lessonsRes] = await Promise.all([
-    supabase.from('profiles').select('id, role'),
-    supabase.from('courses').select('id', { count: 'exact', head: true }),
-    supabase.from('enrollments').select('user_id', { count: 'exact', head: true }),
-    supabase.from('lessons').select('id', { count: 'exact', head: true }),
-  ])
+  const [totalUsersRes, adminsRes, coursesRes, enrollmentsRes, lessonsRes] =
+    await Promise.all([
+      supabase.from('profiles').select('*', { count: 'exact', head: true }),
+      supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .eq('role', 'admin'),
+      supabase.from('courses').select('id', { count: 'exact', head: true }),
+      supabase
+        .from('enrollments')
+        .select('user_id', { count: 'exact', head: true }),
+      supabase.from('lessons').select('id', { count: 'exact', head: true }),
+    ])
 
-  const profiles = profilesRes.data ?? []
-  const students = profiles.filter((p) => p.role !== 'admin').length
-  const admins = profiles.filter((p) => p.role === 'admin').length
-
-  if (profilesRes.error) {
+  if (totalUsersRes.error) {
     return {
       data: {
         totalUsers: 0,
@@ -301,15 +331,18 @@ export async function fetchAdminPlatformStats(
         totalEnrollments: 0,
         totalLessons: 0,
       },
-      error: profilesRes.error.message,
+      error: totalUsersRes.error.message,
     }
   }
 
+  const totalUsers = totalUsersRes.count ?? 0
+  const totalAdmins = adminsRes.count ?? 0
+
   return {
     data: {
-      totalUsers: profiles.length,
-      totalStudents: students,
-      totalAdmins: admins,
+      totalUsers,
+      totalStudents: Math.max(0, totalUsers - totalAdmins),
+      totalAdmins,
       totalCourses: coursesRes.count ?? 0,
       totalEnrollments: enrollmentsRes.count ?? 0,
       totalLessons: lessonsRes.count ?? 0,

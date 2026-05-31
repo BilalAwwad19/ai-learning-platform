@@ -1,6 +1,7 @@
 "use client"
 
 import { Check } from "lucide-react"
+import { motion } from "framer-motion"
 
 import {
   buildGuidedStageRail,
@@ -8,6 +9,10 @@ import {
   getGuidedStageConfig,
 } from "@/lib/guided-learning-stages"
 import type { GuidedFlowStep } from "@/lib/lesson-guided-flow"
+import {
+  premiumMotionClassName,
+  premiumProgressTransition,
+} from "@/lib/guided-step-transition"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -59,16 +64,22 @@ export function GuidedLearningStageRail({
                   compact ? "px-0.5" : "px-1.5"
                 )}
               >
-                <span
+                <motion.span
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold transition-colors",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold",
                     isActive && "border-primary bg-primary text-primary-foreground",
                     isPast && !isActive && "border-primary/50 bg-primary/20 text-primary",
                     !isActive &&
                       !isPast &&
-                      "border-muted-foreground/30 bg-muted/40 text-muted-foreground"
+                      "border-muted-foreground/30 bg-muted/40 text-muted-foreground",
+                    premiumMotionClassName
                   )}
                   aria-current={isActive ? "step" : undefined}
+                  animate={{
+                    scale: isActive ? 1.04 : 1,
+                    opacity: isActive || isPast ? 1 : 0.72,
+                  }}
+                  transition={premiumProgressTransition}
                 >
                   {isPast ? (
                     <Check className="h-3 w-3" aria-hidden />
@@ -81,15 +92,18 @@ export function GuidedLearningStageRail({
                       )}
                     />
                   )}
-                </span>
-                <span
+                </motion.span>
+                <motion.span
                   className={cn(
                     "max-w-[4.5rem] truncate text-center text-[10px] font-medium leading-tight sm:max-w-[5.5rem] sm:text-[11px]",
-                    isActive ? "text-foreground" : "text-muted-foreground"
+                    isActive ? "text-foreground" : "text-muted-foreground",
+                    premiumMotionClassName
                   )}
+                  animate={{ opacity: isActive ? 1 : 0.65 }}
+                  transition={premiumProgressTransition}
                 >
                   {config.label}
-                </span>
+                </motion.span>
               </div>
               {index < segments.length - 1 ? (
                 <div

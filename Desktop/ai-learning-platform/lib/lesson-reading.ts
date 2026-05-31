@@ -10,7 +10,8 @@ export const LESSON_READING_PROSE =
 
 export const LESSON_READING_CONTAINER = "mx-auto w-full max-w-3xl"
 
-export const LESSON_SECTION_SPACING = "space-y-8 md:space-y-10"
+/** Matches ds.learning.stackLoose */
+export const LESSON_SECTION_SPACING = "space-y-6 md:space-y-8"
 
 export const LESSON_SECTION_BODY = "lesson-section-body"
 
@@ -18,7 +19,7 @@ export const LESSON_CODE_SCROLL =
   "lesson-code-scroll max-h-[min(22rem,45vh)] overflow-auto overscroll-contain scroll-smooth"
 
 export const LESSON_CODE_BLOCK =
-  "lesson-code-block overflow-hidden rounded-lg border border-border/60 bg-muted/25 shadow-sm"
+  "lesson-code-block overflow-hidden rounded-lg border border-border/60 bg-muted/30 shadow-sm"
 
 export const LESSON_CODE_HEADER =
   "border-b border-border/50 bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
@@ -30,7 +31,7 @@ export const lessonSectionSurface: Record<
 > = {
   objective: {
     wrapper:
-      "rounded-lg border border-sky-500/15 bg-sky-500/[0.04] px-4 py-4 md:px-5 md:py-5",
+      "rounded-lg border border-sky-500/15 bg-sky-500/[0.04] px-4 py-4 md:px-5 md:py-5 space-y-0",
     prose: "[&_ul]:space-y-2.5 [&_li]:leading-relaxed",
   },
   explanation: {

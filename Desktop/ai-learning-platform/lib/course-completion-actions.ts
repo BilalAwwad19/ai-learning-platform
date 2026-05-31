@@ -1,6 +1,12 @@
 'use server'
 
+/**
+ * SERVER LAYER — course completion + certificate issuance actions.
+ * SOURCE OF TRUTH — DO NOT DUPLICATE LOGIC: lib/course-completion.ts, lib/certificates.ts
+ */
+
 import { revalidatePath } from 'next/cache'
+import { generateCertificate } from '@/lib/certificates'
 import { canCompleteCourse } from '@/lib/course-completion'
 import { isUserEnrolled } from '@/lib/enrollments'
 import { createClient } from '@/lib/supabase/server'
@@ -40,7 +46,10 @@ export async function completeCourseAction(
     }
   }
 
+  await generateCertificate(supabase, user.id, courseId)
+
   revalidatePath(`/courses/${courseId}`)
+  revalidatePath(`/certificates/${courseId}`)
   revalidatePath(`/courses/${courseId}/lessons`)
   revalidatePath('/dashboard')
   revalidatePath('/progress')

@@ -1,12 +1,11 @@
 /**
- * Authoritative post-lesson recommendation logic.
- * DO NOT DUPLICATE LOGIC HERE in routes or UI.
+ * SOURCE OF TRUTH — DO NOT DUPLICATE LOGIC
+ * Post-lesson recommendation (server-only).
  */
 import "server-only"
 
 import { createClient } from "@/lib/supabase/server"
-
-const MASTERY_THRESHOLD = 70
+import { LESSON_MASTERY_PASS_THRESHOLD } from "@/lib/tutor/mastery-constants"
 
 export type NextLessonRecommendation = {
   mode: "next" | "review" | "none"
@@ -30,14 +29,14 @@ export async function getNextRecommendedLesson(
   const masteryScore =
     typeof progressRow?.mastery_score === "number" ? progressRow.mastery_score : 0
   const completed = progressRow?.completed === true
-  const struggled = masteryScore < MASTERY_THRESHOLD
+  const struggled = masteryScore < LESSON_MASTERY_PASS_THRESHOLD
 
   if (!completed || struggled) {
     return {
       mode: "review",
       lessonId,
       reason: struggled
-        ? `Mastery is below ${MASTERY_THRESHOLD}%. Review this lesson first.`
+        ? `Mastery is below ${LESSON_MASTERY_PASS_THRESHOLD}%. Review this lesson first.`
         : "Complete this lesson before moving on.",
     }
   }

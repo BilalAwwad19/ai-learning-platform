@@ -1,7 +1,13 @@
 /**
  * Client helpers for linear lesson-to-lesson navigation (flush session, resume flow).
+ * Lesson pass rules: lib/tutor/mastery-constants.ts — DO NOT DUPLICATE LOGIC.
  */
 import type { GuidedFlowStep } from '@/lib/lesson-guided-flow'
+import {
+  isLessonMasteryPassing,
+  LESSON_MASTERY_PASS_THRESHOLD,
+  LESSON_PASSED_MASTERY_THRESHOLD,
+} from '@/lib/tutor/mastery-constants'
 import {
   readClientSessionSnapshot,
   writeClientSessionSnapshot,
@@ -9,8 +15,9 @@ import {
   type TutorClientSessionSnapshot,
 } from '@/lib/tutor/tutor-session-client-state'
 
+export { LESSON_MASTERY_PASS_THRESHOLD, LESSON_PASSED_MASTERY_THRESHOLD }
+
 export const GUIDED_FLOW_INDEX_KEY_PREFIX = 'guided-flow-index:v1:'
-export const LESSON_PASSED_MASTERY_THRESHOLD = 70
 
 export function guidedFlowIndexStorageKey(lessonId: string): string {
   return `${GUIDED_FLOW_INDEX_KEY_PREFIX}${lessonId}`
@@ -144,8 +151,8 @@ export function isLessonPassed(args: {
   reachedSummary: boolean
 }): boolean {
   if (args.lessonCompleted || args.tutorProgressCompleted) return true
-  if (args.masteryScore >= LESSON_PASSED_MASTERY_THRESHOLD) return true
-  if (args.reachedSummary && args.masteryScore >= LESSON_PASSED_MASTERY_THRESHOLD) {
+  if (isLessonMasteryPassing(args.masteryScore)) return true
+  if (args.reachedSummary && isLessonMasteryPassing(args.masteryScore)) {
     return true
   }
   return false

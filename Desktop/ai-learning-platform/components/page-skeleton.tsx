@@ -1,4 +1,6 @@
 import { Skeleton } from '@/components/ui/skeleton'
+import { ds } from '@/lib/design-system'
+import { cn } from '@/lib/utils'
 
 export function PageHeaderSkeleton() {
   return (
@@ -11,9 +13,9 @@ export function PageHeaderSkeleton() {
 
 export function StatCardsSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className={cn('grid md:grid-cols-3', ds.spacing.grid)}>
       {Array.from({ length: count }).map((_, i) => (
-        <Skeleton key={i} className="h-28 w-full rounded-xl" />
+        <Skeleton key={i} className={cn('h-28 w-full', ds.radius.lg)} />
       ))}
     </div>
   )
@@ -21,9 +23,9 @@ export function StatCardsSkeleton({ count = 3 }: { count?: number }) {
 
 export function CourseGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+    <div className={cn('grid md:grid-cols-2 xl:grid-cols-3', ds.spacing.gridCards)}>
       {Array.from({ length: count }).map((_, i) => (
-        <Skeleton key={i} className="h-64 w-full rounded-xl" />
+        <Skeleton key={i} className={cn('h-64 w-full', ds.radius.lg)} />
       ))}
     </div>
   )

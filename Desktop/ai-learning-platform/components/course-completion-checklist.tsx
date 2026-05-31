@@ -1,4 +1,6 @@
 import { CheckCircle2, Circle, XCircle } from 'lucide-react'
+import { PASSING_GRADE } from '@/lib/course-completion'
+import { ds } from '@/lib/design-system'
 import { cn } from '@/lib/utils'
 import type { CourseCompletionStatus } from '@/lib/types'
 
@@ -22,9 +24,9 @@ function CheckItem({
         <p className={cn('font-medium', !done && 'text-muted-foreground')}>
           {label}
         </p>
-        {detail && (
+        {detail ? (
           <p className="text-xs text-muted-foreground mt-0.5">{detail}</p>
-        )}
+        ) : null}
       </div>
     </li>
   )
@@ -38,13 +40,13 @@ export function CourseCompletionChecklist({
   className?: string
 }) {
   return (
-    <div
-      className={cn(
-        'rounded-lg border bg-muted/20 p-4 space-y-3',
-        className
-      )}
-    >
-      <p className="text-sm font-semibold">Course completion requirements</p>
+    <div className={cn(ds.surface.insetSoft, 'space-y-3 p-4', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className={ds.typography.subsectionTitle}>Requirements</p>
+        <p className="text-sm font-bold tabular-nums text-primary">
+          {status.completionPercentage}%
+        </p>
+      </div>
       <ul className="space-y-3">
         <CheckItem
           done={status.allLessonsCompleted}
@@ -55,11 +57,30 @@ export function CourseCompletionChecklist({
               : 'No lessons in this course'
           }
         />
-        <CheckItem
-          done={status.finalProjectSubmitted}
-          label="Final project submitted"
-        />
-        {status.sequenceApplies && (
+        {status.finalProjectRequired ? (
+          <>
+            <CheckItem
+              done={status.finalProjectSubmitted}
+              label="Final project submitted"
+            />
+            <CheckItem
+              done={status.finalProjectReviewed}
+              label="Final project reviewed by instructor"
+            />
+            <CheckItem
+              done={status.finalProjectPassed}
+              label={`Passing grade (${PASSING_GRADE}+)`}
+              detail={
+                status.finalProjectGrade !== null
+                  ? `Current grade: ${status.finalProjectGrade}/100`
+                  : status.finalProjectSubmitted
+                    ? 'Grade not assigned yet'
+                    : undefined
+              }
+            />
+          </>
+        ) : null}
+        {status.sequenceApplies ? (
           <CheckItem
             done={status.previousCourseCompleted}
             label="Previous course completed"
@@ -69,20 +90,20 @@ export function CourseCompletionChecklist({
                 : undefined
             }
           />
-        )}
+        ) : null}
       </ul>
-      {!status.canComplete && status.message && (
+      {!status.canComplete && status.message ? (
         <p className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-md px-3 py-2 flex items-start gap-2">
           <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
           {status.message}
         </p>
-      )}
-      {status.canComplete && (
+      ) : null}
+      {status.isCourseCompleted ? (
         <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4" />
-          All requirements met — you can complete this course.
+          Course completed — all requirements met.
         </p>
-      )}
+      ) : null}
     </div>
   )
 }

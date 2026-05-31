@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { DashboardPageShell } from '@/components/dashboard-page-shell'
-import { CoursesManager } from '@/components/admin/courses-manager'
+import { LazyCoursesManager } from '@/components/admin/lazy/admin-lazy-chunks'
 import { Button } from '@/components/ui/button'
 import { fetchAdminCourses } from '@/lib/admin-data'
 import { createClient } from '@/lib/supabase/server'
@@ -30,7 +30,7 @@ export default async function AdminCoursesPage() {
         </p>
       )}
 
-      <CoursesManager courses={courses} />
+      <LazyCoursesManager courses={courses} />
     </DashboardPageShell>
   )
 }

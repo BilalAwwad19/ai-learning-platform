@@ -1,13 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useSafeRouter } from '@/hooks/use-safe-router'
 import {
   Bell,
   BookOpen,
   Bot,
-  ImageIcon,
   Loader2,
   Lock,
   LogOut,
@@ -17,6 +16,7 @@ import {
   Building2,
 } from 'lucide-react'
 import { PasswordInput } from '@/components/password-input'
+import { ProfileAvatarUpload } from '@/components/profile-avatar-upload'
 import { SettingsSaveFooter } from '@/components/admin/settings/settings-save-footer'
 import { SettingsSectionCard } from '@/components/admin/settings/settings-section-card'
 import { SettingsToggleRow } from '@/components/admin/settings/settings-toggle-row'
@@ -31,7 +31,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -50,23 +49,12 @@ import {
   signOutAllSessionsAction,
   updateAdminPasswordAction,
   updateAdminProfileAction,
+  uploadAdminAvatarAction,
+  removeAdminAvatarAction,
 } from '@/lib/admin-settings-actions'
 import { notify } from '@/lib/notify'
 import type { AccountSettings } from '@/lib/types'
 import { cn } from '@/lib/utils'
-
-function initials(name: string | null, email: string): string {
-  if (name?.trim()) {
-    return name
-      .trim()
-      .split(/\s+/)
-      .map((p) => p[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase()
-  }
-  return email.slice(0, 2).toUpperCase()
-}
 
 function roleLabel(role: AccountSettings['role']) {
   return role === 'admin' ? 'Administrator' : 'Student'
@@ -77,11 +65,32 @@ export function AdminSettingsPanel({
 }: {
   account: AccountSettings
 }) {
-  const router = useRouter()
+  const { safeRefresh } = useSafeRouter()
   const platform = usePlatformSettings()
+  const isMountedRef = useRef(false)
 
   const [fullName, setFullName] = useState(account.full_name ?? '')
+  const [avatarUrl, setAvatarUrl] = useState(account.avatar_url)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isMountedRef.current) {
+      setFullName(account.full_name ?? '')
+    }
+  }, [account.full_name])
+
+  useEffect(() => {
+    if (isMountedRef.current) {
+      setAvatarUrl(account.avatar_url)
+    }
+  }, [account.avatar_url])
 
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -99,13 +108,30 @@ export function AdminSettingsPanel({
   const handleSaveProfile = async () => {
     setIsSavingProfile(true)
     const result = await updateAdminProfileAction(fullName)
+    if (!isMountedRef.current) return
     setIsSavingProfile(false)
     if (!result.success) {
       notify.error('Could not save profile', result.error)
       return
     }
     notify.success('Profile updated')
-    router.refresh()
+    safeRefresh()
+  }
+
+  const handleAvatarUpload = async (formData: FormData) => {
+    const result = await uploadAdminAvatarAction(formData)
+    if (result.success) {
+      notify.success('Avatar updated')
+    }
+    return result
+  }
+
+  const handleAvatarRemove = async () => {
+    const result = await removeAdminAvatarAction()
+    if (result.success) {
+      notify.success('Avatar removed')
+    }
+    return result
   }
 
   const handleSavePassword = async () => {
@@ -120,6 +146,7 @@ export function AdminSettingsPanel({
 
     setIsSavingPassword(true)
     const result = await updateAdminPasswordAction(newPassword)
+    if (!isMountedRef.current) return
     setIsSavingPassword(false)
 
     if (!result.success) {
@@ -147,6 +174,7 @@ export function AdminSettingsPanel({
   const handleSignOutAllSessions = () => {
     setIsSigningOutAll(true)
     signOutAllSessionsAction().catch((err: unknown) => {
+      if (!isMountedRef.current) return
       const message =
         err instanceof Error ? err.message : 'Could not sign out all sessions'
       notify.error('Sign out failed', message)
@@ -177,19 +205,19 @@ export function AdminSettingsPanel({
           />
         }
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <Avatar className="h-16 w-16">
-            <AvatarFallback className="bg-primary/10 text-primary text-lg">
-              {initials(fullName || account.full_name, account.email)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex flex-1 flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled>
-              <ImageIcon className="mr-2 h-4 w-4" />
-              Upload avatar (coming soon)
-            </Button>
-            <Badge variant="secondary">{roleLabel(account.role)}</Badge>
-          </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <ProfileAvatarUpload
+            avatarUrl={avatarUrl}
+            displayName={fullName || account.full_name}
+            email={account.email}
+            onUpload={handleAvatarUpload}
+            onRemove={handleAvatarRemove}
+            onAvatarChange={setAvatarUrl}
+            disabled={isSavingProfile}
+          />
+          <Badge variant="secondary" className="self-start">
+            {roleLabel(account.role)}
+          </Badge>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -277,7 +305,7 @@ export function AdminSettingsPanel({
       <SettingsSectionCard
         icon={Building2}
         title="Platform settings"
-        description="Branding and global platform behavior (saved locally for now)"
+        description="Global platform behavior (saved locally for now)"
         footer={
           <SettingsSaveFooter
             onSave={handleSavePlatformSettings}
@@ -309,18 +337,6 @@ export function AdminSettingsPanel({
               rows={3}
             />
           </div>
-        </div>
-
-        <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium">Logo & branding</p>
-            <p className="text-xs text-muted-foreground">
-              Upload a logo to customize the admin and student experience.
-            </p>
-          </div>
-          <Button type="button" variant="outline" size="sm" disabled>
-            Upload logo (coming soon)
-          </Button>
         </div>
 
         <SettingsToggleRow

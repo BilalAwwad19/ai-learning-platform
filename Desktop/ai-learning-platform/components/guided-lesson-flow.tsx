@@ -1,10 +1,10 @@
 "use client"
 
 /**
- * Guided lesson shell — render and navigation only.
- * DO NOT DUPLICATE LOGIC HERE: tutor evaluation, scoring, progress rules, and session
- * persistence live in lib/tutor/session-engine.ts, progress-manager, feedback-engine,
- * and /api/tutor/session. This file displays state and forwards user actions.
+ * UI LAYER — render and navigation only. DO NOT DUPLICATE LOGIC.
+ * Tutor evaluation: lib/tutor/session-engine.ts + POST /api/tutor/session.
+ * Course completion: lib/course-completion.ts via server enrichment.
+ * Lesson pass: lib/tutor/mastery-constants.ts via isLessonPassed().
  */
 
 import Link from "next/link"
@@ -60,18 +60,21 @@ import {
 } from "@/lib/guided-step-transition"
 import {
   encouragementForLessonPercent,
-  pickEncouragement,
+  pickEncouragementUnique,
 } from "@/lib/learning-encouragement"
-import { countCompletedFlowSteps } from "@/lib/learning-progress-metrics"
+import {
+  countCompletedFlowSteps,
+  flowStepsProgressPercent,
+} from "@/lib/learning-progress-metrics"
 import {
   buildGuidedLessonFlowSteps,
 } from "@/lib/lesson-guided-flow"
+import { ds } from "@/lib/design-system"
 import { courseHref } from "@/lib/routes"
 import {
   flushLessonSessionBeforeNavigate,
   fetchLessonSessionProgress,
   isLessonPassed,
-  LESSON_PASSED_MASTERY_THRESHOLD,
   prefetchLessonRoute,
   readGuidedFlowPosition,
   saveGuidedFlowPosition,
@@ -80,6 +83,7 @@ import { readClientSessionSnapshot } from "@/lib/tutor/tutor-session-client-stat
 import type { TutorLessonPlanStep } from "@/lib/ai-tutor/types"
 import type { TutorUiBootstrap } from "@/lib/ai-tutor/user-lesson-state"
 import type { LessonSection } from "@/lib/types"
+import { isLessonMasteryPassing } from "@/lib/tutor/mastery-constants"
 import { cn } from "@/lib/utils"
 
 const ENCOURAGEMENT_DISMISS_MS = 5000
@@ -137,6 +141,7 @@ export function GuidedLessonFlow({
   const mainScrollRef = useRef<HTMLElement | null>(null)
   const stepTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const encouragementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const recentEncouragementRef = useRef<string[]>([])
 
   const flowSteps = useMemo(
     () =>
@@ -195,10 +200,14 @@ export function GuidedLessonFlow({
 
   const isLessonDone =
     localLessonCompleted ||
-    (displayMastery != null && displayMastery >= LESSON_PASSED_MASTERY_THRESHOLD)
+    (displayMastery != null && isLessonMasteryPassing(displayMastery))
 
   const showEncouragement = useCallback((message: string) => {
     setEncouragementMessage(message)
+    recentEncouragementRef.current = [
+      ...recentEncouragementRef.current,
+      message,
+    ].slice(-8)
     if (encouragementTimerRef.current) {
       clearTimeout(encouragementTimerRef.current)
     }
@@ -216,6 +225,12 @@ export function GuidedLessonFlow({
     }
     setFlowHydrated(true)
   }, [lessonId, totalSteps])
+
+  useEffect(() => {
+    if (flowHydrated) return
+    const timeout = window.setTimeout(() => setFlowHydrated(true), 12_000)
+    return () => window.clearTimeout(timeout)
+  }, [flowHydrated])
 
   useEffect(() => {
     setLocalLessonCompleted(lessonCompleted)
@@ -272,7 +287,7 @@ export function GuidedLessonFlow({
       }
       if (
         snapshot.flowComplete ||
-        snapshot.masteryScore >= LESSON_PASSED_MASTERY_THRESHOLD
+        isLessonMasteryPassing(snapshot.masteryScore)
       ) {
         setShowCompletionCard(true)
       }
@@ -331,32 +346,30 @@ export function GuidedLessonFlow({
   )
 
   const goNext = useCallback(() => {
-    const prevPercent =
-      totalSteps > 0
-        ? Math.round((countCompletedFlowSteps(progressInputs) / totalSteps) * 100)
-        : 0
+    const prevPercent = flowStepsProgressPercent(progressInputs)
 
     beginStepTransition(1, () => {
       const nextIndex = Math.min(currentStepIndex + 1, totalSteps - 1)
       setCompletedThroughIndex((prev) => Math.max(prev, currentStepIndex))
       setCurrentStepIndex(nextIndex)
 
-      const nextPercent =
-        totalSteps > 0
-          ? Math.round(
-              (countCompletedFlowSteps({
-                completedThroughIndex: Math.max(completedThroughIndex, currentStepIndex),
-                currentIndex: nextIndex,
-                totalSteps,
-              }) /
-                totalSteps) *
-                100
-            )
-          : 0
+      const nextPercent = flowStepsProgressPercent({
+        completedThroughIndex: Math.max(completedThroughIndex, currentStepIndex),
+        currentIndex: nextIndex,
+        totalSteps,
+      })
 
-      const milestone = encouragementForLessonPercent(prevPercent, nextPercent)
+      const milestone = encouragementForLessonPercent(
+        prevPercent,
+        nextPercent,
+        recentEncouragementRef.current
+      )
       showEncouragement(
-        milestone ?? pickEncouragement({ kind: "advance", lessonPercent: nextPercent })
+        milestone ??
+          pickEncouragementUnique(
+            { kind: "advance", lessonPercent: nextPercent },
+            recentEncouragementRef.current
+          )
       )
     })
   }, [
@@ -480,7 +493,10 @@ export function GuidedLessonFlow({
         )
       }
       showEncouragement(
-        pickEncouragement({ kind: "milestone", lessonPercent: 100 })
+        pickEncouragementUnique(
+          { kind: "milestone", lessonPercent: 100 },
+          recentEncouragementRef.current
+        )
       )
       router.refresh()
     }
@@ -497,7 +513,7 @@ export function GuidedLessonFlow({
   if (!flowHydrated) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <header className="shrink-0 border-b border-border/50 bg-background/95 backdrop-blur">
+        <header className={cn("shrink-0", ds.learning.headerBar)}>
           <div
             className={cn(
               GUIDED_CONTENT_CONTAINER,
@@ -627,7 +643,7 @@ export function GuidedLessonFlow({
             "shrink-0 backdrop-blur",
             immersiveFocus
               ? cn(GUIDED_CONTENT_CONTAINER, "border-none bg-transparent pb-2 pt-12 md:pt-14")
-              : "border-b border-border/50 bg-background/95"
+              : ds.learning.headerBar
           )}
         >
           {immersiveFocus ? (
@@ -727,6 +743,22 @@ export function GuidedLessonFlow({
                       />
                     </GuidedStepStageShell>
                   </motion.div>
+                ) : currentStep.kind === "teach" ? (
+                  <div
+                    className={cn(
+                      guidedStepContentClassName,
+                      ds.surface.calloutDashed,
+                      ds.learning.panelPad,
+                      "text-center"
+                    )}
+                  >
+                    <p className={ds.typography.subsectionTitle}>
+                      Section unavailable
+                    </p>
+                    <p className={cn(ds.typography.description, "mt-2")}>
+                      This part of the lesson is missing content. Use Continue or return to the course.
+                    </p>
+                  </div>
                 ) : null}
               </AnimatePresence>
 
@@ -739,7 +771,7 @@ export function GuidedLessonFlow({
                       ? { opacity: 1, y: 0, pointerEvents: "auto" as const }
                       : {
                           opacity: 0,
-                          y: 8,
+                          y: 6,
                           pointerEvents: "none" as const,
                         }
                   }
@@ -792,11 +824,16 @@ export function GuidedLessonFlow({
             "flex shrink-0 flex-col gap-3",
             immersiveFocus
               ? cn(GUIDED_CONTENT_CONTAINER, "border-t border-border/30 bg-background/95 py-4")
-              : cn(GUIDED_CONTENT_CONTAINER, "border-t border-border/50 bg-background py-4")
+              : cn(GUIDED_CONTENT_CONTAINER, ds.learning.footerBar, ds.learning.footerPad)
           )}
         >
             {!immersiveFocus && (prevLessonHref || nextLessonHref) ? (
-              <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-3">
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-2 border-b pb-3",
+                  ds.border.subtle
+                )}
+              >
                 {prevLessonHref ? (
                   <Button
                     type="button"

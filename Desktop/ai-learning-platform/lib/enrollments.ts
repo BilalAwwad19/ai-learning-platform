@@ -1,3 +1,7 @@
+/**
+ * SERVER LAYER — enrollments + completion enrichment.
+ * SOURCE OF TRUTH — DO NOT DUPLICATE LOGIC: lib/course-completion.ts
+ */
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { enrichCoursesWithCompletion } from "@/lib/course-completion"
 import { fetchCourseWithCurriculum } from "@/lib/courses"

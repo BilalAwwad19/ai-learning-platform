@@ -1,5 +1,5 @@
 import { DashboardPageShell } from '@/components/dashboard-page-shell'
-import { AdminSettingsPanel } from '@/components/admin/admin-settings-panel'
+import { LazyAdminSettingsPanel } from '@/components/admin/lazy/admin-lazy-chunks'
 import { fetchAccountSettings } from '@/lib/profiles'
 import { createClient } from '@/lib/supabase/server'
 
@@ -38,7 +38,7 @@ export default async function AdminSettingsPage() {
       showBack={false}
       className="space-y-8"
     >
-      <AdminSettingsPanel account={account} />
+      <LazyAdminSettingsPanel account={account} />
     </DashboardPageShell>
   )
 }

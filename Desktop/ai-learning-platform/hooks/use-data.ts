@@ -1,6 +1,6 @@
 'use client'
 
-import useSWR from 'swr'
+import useSWR, { mutate } from 'swr'
 import { createClient } from '@/lib/supabase/client'
 import {
   fetchCoursesWithCurriculum,
@@ -44,7 +44,11 @@ export function useUser() {
       id: account.id,
       email: account.email,
       full_name: account.full_name,
-      avatar_url: user.user_metadata?.avatar_url || null,
+      avatar_url:
+        account.avatar_url ??
+        (typeof user.user_metadata?.avatar_url === 'string'
+          ? user.user_metadata.avatar_url
+          : null),
       role: account.role,
       created_at: user.created_at,
       updated_at: user.updated_at || user.created_at,
@@ -68,6 +72,22 @@ export function useAccountSettings() {
       fallbackData: null,
       revalidateOnFocus: false,
     }
+  )
+}
+
+/** Sync navbar and settings after avatar upload/remove without a full refresh. */
+export function patchAccountAvatarCache(avatarUrl: string | null) {
+  mutate(
+    'account-settings',
+    (current: AccountSettings | null | undefined) =>
+      current ? { ...current, avatar_url: avatarUrl } : current,
+    { revalidate: false }
+  )
+  mutate(
+    'user',
+    (current: User | null | undefined) =>
+      current ? { ...current, avatar_url: avatarUrl } : current,
+    { revalidate: false }
   )
 }
 

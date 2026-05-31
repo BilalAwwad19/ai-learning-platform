@@ -2,6 +2,7 @@
  * Authoritative tutor response copy/templates.
  * Used by lib/tutor/free-tutor-engine.ts only — DO NOT DUPLICATE LOGIC HERE in routes or UI.
  */
+import { pickCoachEncouragement } from "@/lib/tutor/tutor-coaching-cycle"
 import type { LessonDifficulty } from "@/lib/types"
 
 export type FeedbackStatus = "correct" | "partial" | "wrong"
@@ -27,39 +28,32 @@ type TemplateBank = {
 
 const TEMPLATES: Record<FeedbackStatus, TemplateBank> = {
   correct: {
-    opener: [
-      "Exactly right.",
-      "Yes — that's correct because your answer captures the key point.",
-      "Perfect, you understood the concept.",
-    ],
+    opener: ["Exactly right.", "Yes — that's the core idea.", "Nice work."],
     bridge: [
-      "You can move to the next step confidently.",
-      "Your reasoning matches the lesson objective.",
-      "You connected idea and application well.",
+      "You matched what this step checks for.",
+      "Your answer lines up with the lesson goal.",
     ],
   },
   partial: {
     opener: [
-      "You're close, but remember to include the core idea explicitly.",
-      "Good start — now tighten the explanation.",
-      "Almost there. Your answer has part of the concept.",
+      "You're close — add the core idea in one clear sentence.",
+      "Good start. Tighten the explanation with a lesson term.",
+      "Almost there. One key piece is still missing.",
     ],
     bridge: [
-      "Add one precise term from the lesson explanation.",
-      "Include one concrete example to complete your answer.",
-      "Focus on why the concept works, not only what it is.",
+      "Name the concept, then add one short example.",
+      "Use a term from the explanation section.",
     ],
   },
   wrong: {
     opener: [
-      "Not quite, think about the main concept first.",
-      "You're close, but remember the lesson's key idea.",
-      "Almost — the key idea is still missing.",
+      "Not quite yet — start with the main concept.",
+      "The key idea isn't clear yet.",
+      "Reset to the lesson's core definition first.",
     ],
     bridge: [
-      "Start by defining the concept in one sentence.",
-      "Re-read the explanation section and map your answer to it.",
-      "Try again with one clear definition and one simple use case.",
+      "One sentence: what it is. One sentence: a simple example.",
+      "Check the explanation section, then answer again.",
     ],
   },
 }
@@ -86,37 +80,16 @@ function chooseNonRepeating(
   return pool[rotateIndex(seed, pool.length)] ?? options[0] ?? ""
 }
 
-function buildAdaptiveBridge(input: FeedbackEngineInput): string {
-  const difficultyHint =
-    input.difficulty === "advanced"
-      ? "This is an advanced step, so precision matters."
-      : input.difficulty === "intermediate"
-        ? "Aim for a clear concept plus a practical example."
-        : "Keep it simple and direct."
-
-  const conceptHint =
-    input.conceptType === "quiz"
-      ? "Treat this like a quick check: pick the most accurate idea."
-      : input.conceptType === "practice"
-        ? "Focus on applying the concept, not just naming it."
-        : "Anchor your answer in the lesson concept."
-
-  if (input.status === "correct") {
-    return `${difficultyHint} ${conceptHint}`
-  }
-  if (input.status === "partial") {
-    return `Nice progress on attempt ${input.attemptNumber}. ${conceptHint}`
-  }
-  return `Attempt ${input.attemptNumber}: reset to the core definition first. ${conceptHint}`
-}
-
 export function generateTutorFeedback(input: FeedbackEngineInput): string {
   const bank = TEMPLATES[input.status]
   const recentFeedbacks = input.recentFeedbacks ?? []
   const seedBase = `${input.status}-${input.attemptNumber}-${input.difficulty}-${input.conceptType}`
-  const opener = chooseNonRepeating(bank.opener, recentFeedbacks, `${seedBase}-opener`)
+  const encouragement = pickCoachEncouragement(
+    input.status,
+    input.attemptNumber,
+    seedBase
+  )
   const bridge = chooseNonRepeating(bank.bridge, recentFeedbacks, `${seedBase}-bridge`)
-  const adaptive = buildAdaptiveBridge(input)
-  return [opener, bridge, adaptive].filter(Boolean).join(" ")
+  return [encouragement, bridge].filter(Boolean).join(" ")
 }
 

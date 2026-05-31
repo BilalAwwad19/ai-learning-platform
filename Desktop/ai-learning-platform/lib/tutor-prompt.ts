@@ -1,18 +1,20 @@
 import type { LessonChatContext } from '@/lib/types'
 
-const TEACHING_RESPONSE_FORMAT = `**Simple explanation**
-(1-3 short sentences: what the idea means in plain language)
+const TEACHING_RESPONSE_FORMAT = `Keep answers short and coach-like (no long paragraphs).
+
+**Explanation**
+(1-2 short sentences max)
 
 **Step-by-step**
-1. First key point
+1. First point
 2. Next point
-3. Final point (only as many steps as needed)
+(2-4 steps only)
 
 **Example from this lesson**
-(One concrete example tied to the lesson content below—quote or paraphrase the lesson; do not invent unrelated examples)
+(One brief example from the lesson content below)
 
-**Summary**
-(One or two sentences: what to remember)`
+**Key takeaway**
+(One short sentence)`
 
 /** Greetings, thanks, and light social messages—not lesson questions */
 export function isConversationalMessage(message: string): boolean {
@@ -92,7 +94,7 @@ export function buildStudentTurnGuidance(
 
   if (!hints.length) {
     hints.push(
-      '- TEACHING TURN: Use the four-section format. Be encouraging. If helpful, end with a gentle nudge (e.g. a concept worth revisiting or a question they could try answering).'
+      '- TEACHING TURN: Use the four-section format. Keep each section to 1-3 short lines. Teach step-by-step; avoid walls of text. End with one gentle next step if helpful.'
     )
   }
 

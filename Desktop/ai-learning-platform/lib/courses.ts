@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/client'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getFinalProjectLessonId } from '@/lib/final-project-detection'
 import { normalizeLessonFields } from '@/lib/lesson-display'
+import { resolveCourseId } from '@/lib/routes'
 import type {
   Course,
   Module,
@@ -30,13 +32,7 @@ function safeNumber(value: unknown, fallback = 0): number {
 }
 
 function normalizeCourse(course: Course): Course {
-  const id =
-    typeof course.id === 'string' && course.id.trim()
-      ? course.id.trim()
-      : typeof (course as { course_id?: unknown }).course_id === 'string' &&
-          (course as { course_id: string }).course_id.trim()
-        ? (course as { course_id: string }).course_id.trim()
-        : course.id
+  const id = resolveCourseId(course) ?? safeString(course.id, '')
 
   return {
     ...course,
@@ -91,15 +87,23 @@ export function buildCourseWithModules(
     ),
   }))
 
-  const totalLessons = modules.reduce((sum, m) => sum + m.lessons.length, 0)
-  const completedLessons = modules.reduce(
-    (sum, m) => sum + m.lessons.filter((l) => l.completed).length,
-    0
-  )
-
-  return {
+  const courseWithModules: CourseWithModules = {
     ...normalizeCourse(course),
     modules,
+    total_lessons: 0,
+    completed_lessons: 0,
+    progress: 0,
+  }
+
+  const finalProjectLessonId = getFinalProjectLessonId(courseWithModules)
+  const countableLessons = modules.flatMap((m) => m.lessons).filter(
+    (lesson) => !finalProjectLessonId || lesson.id !== finalProjectLessonId
+  )
+  const totalLessons = countableLessons.length
+  const completedLessons = countableLessons.filter((l) => l.completed).length
+
+  return {
+    ...courseWithModules,
     total_lessons: totalLessons,
     completed_lessons: completedLessons,
     progress:
@@ -171,6 +175,71 @@ export async function fetchCoursesWithCurriculum(
   return (courses as RawCourse[] | null)?.map((course) =>
     buildCourseWithModules(course, course.modules ?? [], progressMap)
   ) ?? []
+}
+
+const ADMIN_CURRICULUM_LESSON_SELECT =
+  'id, module_id, title, order_index, type, duration, lesson_difficulty, created_at'
+
+/** Admin curriculum editor: metadata only (no lesson body / sections payload). */
+export async function fetchCourseWithCurriculumForAdmin(
+  supabase: SupabaseClient,
+  courseId: string
+): Promise<CourseWithModules | null> {
+  const { data: course, error: courseError } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('id', courseId)
+    .maybeSingle()
+
+  if (courseError) {
+    console.error(
+      '[fetchCourseWithCurriculumForAdmin] course error:',
+      courseError.message,
+      { courseId }
+    )
+    return null
+  }
+
+  if (!course) {
+    return null
+  }
+
+  const { data: modules, error: modulesError } = await supabase
+    .from('modules')
+    .select('id, course_id, title, order_index, created_at, updated_at')
+    .eq('course_id', courseId)
+    .order('order_index', { ascending: true })
+
+  if (modulesError) {
+    console.error(
+      '[fetchCourseWithCurriculumForAdmin] modules error:',
+      modulesError.message,
+      { courseId }
+    )
+  }
+
+  const moduleIds = (modules ?? []).map((m) => m.id)
+  let lessons: Lesson[] = []
+
+  if (moduleIds.length > 0) {
+    const { data: lessonRows, error: lessonsError } = await supabase
+      .from('lessons')
+      .select(ADMIN_CURRICULUM_LESSON_SELECT)
+      .in('module_id', moduleIds)
+      .order('order_index', { ascending: true })
+
+    if (lessonsError) {
+      console.error(
+        '[fetchCourseWithCurriculumForAdmin] lessons error:',
+        lessonsError.message,
+        { courseId, moduleIds }
+      )
+    } else {
+      lessons = (lessonRows ?? []) as Lesson[]
+    }
+  }
+
+  return buildCourseWithModulesFromRows(course, modules ?? [], lessons)
 }
 
 export async function fetchCourseWithCurriculum(
@@ -256,8 +325,10 @@ export function findLessonInCourse(
   course: CourseWithModules,
   lessonId: string
 ): LessonWithProgress | null {
-  for (const courseModule of course.modules) {
-    const lesson = courseModule.lessons.find((l) => l.id === lessonId)
+  const modules = Array.isArray(course.modules) ? course.modules : []
+  for (const courseModule of modules) {
+    const lessons = Array.isArray(courseModule.lessons) ? courseModule.lessons : []
+    const lesson = lessons.find((l) => l.id === lessonId)
     if (lesson) return lesson
   }
   return null

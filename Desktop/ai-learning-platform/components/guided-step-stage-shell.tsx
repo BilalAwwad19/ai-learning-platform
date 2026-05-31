@@ -19,6 +19,7 @@ import {
   GUIDED_STAGE_HEADER_PADDING,
   GUIDED_STAGE_SCROLL_MAX,
 } from "@/lib/guided-layout"
+import { LESSON_READING_CONTAINER } from "@/lib/lesson-reading"
 import { ds } from "@/lib/design-system"
 import type { GuidedFlowStep } from "@/lib/lesson-guided-flow"
 import { cn } from "@/lib/utils"
@@ -60,9 +61,8 @@ export function GuidedStepStageShell({
   return (
     <article
       className={cn(
-        ds.radius.lg,
-        "border-2",
-        ds.shadow.card,
+        ds.learning.stageShell,
+        ds.border.default,
         config.borderClass,
         config.bgClass,
         className
@@ -70,7 +70,7 @@ export function GuidedStepStageShell({
       data-guided-stage={stage}
     >
       <header
-        className={cn("border-b border-border/40", GUIDED_STAGE_HEADER_PADDING)}
+        className={cn("border-b", ds.border.subtle, GUIDED_STAGE_HEADER_PADDING)}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge variant="outline" className={cn("font-medium", config.badgeClass)}>
@@ -95,7 +95,7 @@ export function GuidedStepStageShell({
             `${GUIDED_STAGE_SCROLL_MAX} overflow-y-auto overscroll-contain scroll-smooth`
         )}
       >
-        {children}
+        <div className={LESSON_READING_CONTAINER}>{children}</div>
       </div>
     </article>
   )

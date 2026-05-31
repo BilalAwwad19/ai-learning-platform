@@ -196,9 +196,21 @@ export async function fetchAccountSettings(
 
   let { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('id, full_name, role')
+    .select('id, full_name, role, avatar_url')
     .eq('id', user.id)
     .maybeSingle()
+
+  if (profileError && isMissingColumnError(profileError)) {
+    const fallback = await supabase
+      .from('profiles')
+      .select('id, full_name, role')
+      .eq('id', user.id)
+      .maybeSingle()
+    profile = fallback.data
+      ? { ...fallback.data, avatar_url: null }
+      : null
+    profileError = fallback.error
+  }
 
   if (profileError) {
     console.error('[profiles] failed to fetch profile:', profileError)
@@ -210,12 +222,21 @@ export async function fetchAccountSettings(
 
     const refetch = await supabase
       .from('profiles')
-      .select('id, full_name, role')
+      .select('id, full_name, role, avatar_url')
       .eq('id', user.id)
       .maybeSingle()
 
     profile = refetch.data
-    if (refetch.error) {
+    if (refetch.error && isMissingColumnError(refetch.error)) {
+      const fallback = await supabase
+        .from('profiles')
+        .select('id, full_name, role')
+        .eq('id', user.id)
+        .maybeSingle()
+      profile = fallback.data
+        ? { ...fallback.data, avatar_url: null }
+        : null
+    } else if (refetch.error) {
       return { data: null, error: refetch.error.message }
     }
   }
@@ -226,16 +247,26 @@ export async function fetchAccountSettings(
         id: user.id,
         email: user.email,
         full_name: getFullName(user),
+        avatar_url:
+          typeof user.user_metadata?.avatar_url === 'string'
+            ? user.user_metadata.avatar_url
+            : null,
         role: 'student',
       },
     }
   }
+
+  const avatarFromMetadata =
+    typeof user.user_metadata?.avatar_url === 'string'
+      ? user.user_metadata.avatar_url
+      : null
 
   return {
     data: {
       id: user.id,
       email: user.email,
       full_name: profile.full_name ?? getFullName(user),
+      avatar_url: profile.avatar_url ?? avatarFromMetadata,
       role: normalizeRole(profile.role),
     },
   }
@@ -264,6 +295,40 @@ export async function updateProfileFullName(
 
   if (authError) {
     console.error('[profiles] failed to sync auth metadata:', authError)
+    return { success: false, error: authError.message }
+  }
+
+  return { success: true }
+}
+
+export async function updateProfileAvatarUrl(
+  supabase: SupabaseClient,
+  userId: string,
+  avatarUrl: string | null
+): Promise<{ success: boolean; error?: string }> {
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update({ avatar_url: avatarUrl })
+    .eq('id', userId)
+
+  if (profileError) {
+    if (isMissingColumnError(profileError)) {
+      return {
+        success: false,
+        error:
+          'Avatar storage is not configured yet. Run the profile-avatars migration in Supabase.',
+      }
+    }
+    console.error('[profiles] failed to update avatar_url:', profileError)
+    return { success: false, error: profileError.message }
+  }
+
+  const { error: authError } = await supabase.auth.updateUser({
+    data: { avatar_url: avatarUrl },
+  })
+
+  if (authError) {
+    console.error('[profiles] failed to sync avatar auth metadata:', authError)
     return { success: false, error: authError.message }
   }
 

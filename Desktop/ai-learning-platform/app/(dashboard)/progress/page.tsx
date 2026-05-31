@@ -11,8 +11,9 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProgressBar } from "@/components/progress-bar"
+import { CourseCompletedBadge } from "@/components/course-completed-badge"
 import { fetchProgressDashboard } from "@/lib/progress-dashboard"
-import { resolveCourseId } from "@/lib/routes"
+import { courseHref, resolveCourseId } from "@/lib/routes"
 import { CourseNavigateButton } from "@/components/course-navigate-button"
 import { EmptyStateCard } from "@/components/empty-state-card"
 import { SectionHeader } from "@/components/section-header"
@@ -140,22 +141,47 @@ export default async function ProgressPage() {
               }
 
               const progress = course.progress ?? 0
-              const hasStarted = progress > 0
+              const lessonProgress = course.lesson_progress ?? progress
+              const isComplete = course.is_course_complete === true
+              const hasStarted = progress > 0 || lessonProgress > 0
+              const overviewHref = courseHref({ ...course, id: courseId })
 
               return (
                 <Card key={courseId} className="gap-4 py-4">
                   <CardContent className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className={cn(ds.typography.subsectionTitle, "line-clamp-1")}>
-                          {course.title || "Untitled course"}
-                        </h3>
-                        <p className={cn(ds.typography.description, "mt-1")}>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {overviewHref ? (
+                            <Link
+                              href={overviewHref}
+                              className={cn(
+                                ds.typography.subsectionTitle,
+                                "line-clamp-1 transition-colors hover:text-primary"
+                              )}
+                            >
+                              {course.title || "Untitled course"}
+                            </Link>
+                          ) : (
+                            <h3 className={cn(ds.typography.subsectionTitle, "line-clamp-1")}>
+                              {course.title || "Untitled course"}
+                            </h3>
+                          )}
+                          {isComplete ? <CourseCompletedBadge className="text-[10px]" /> : null}
+                        </div>
+                        <p className={cn(ds.typography.description)}>
                           {course.completed_lessons ?? 0}/
-                          {course.total_lessons ?? 0} lessons completed
+                          {course.total_lessons ?? 0} lessons ({lessonProgress}%)
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-medium text-primary tabular-nums">
+                      <span
+                        className={cn(
+                          "shrink-0 text-sm font-medium tabular-nums",
+                          isComplete
+                            ? "text-green-600 dark:text-green-400"
+                            : "text-primary"
+                        )}
+                      >
                         {progress}%
                       </span>
                     </div>
@@ -167,7 +193,7 @@ export default async function ProgressPage() {
                     )}
                     <CourseNavigateButton
                       course={{ ...course, id: courseId }}
-                      resume={false}
+                      resume={!isComplete && hasStarted}
                       className="w-full"
                     >
                       {course.is_course_complete

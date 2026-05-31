@@ -94,19 +94,25 @@ function resolveProgressiveHint(
   question: string
 ): string {
   const cleanHints = hints.map((hint) => hint.trim()).filter(Boolean)
-  if (attemptCount <= 1) {
-    return cleanHints[0] ?? "Focus on the core concept from the lesson explanation."
-  }
-  if (attemptCount === 2) {
-    return cleanHints[1] ?? cleanHints[0] ?? "Use key terms from the explanation."
-  }
-
-  const strongestHint =
+  const fallbackGentle =
+    cleanHints[0] ?? "Look at the lesson explanation and name the core idea."
+  const fallbackDirect =
+    cleanHints[1] ?? cleanHints[0] ?? "Use one key term from the explanation section."
+  const fallbackScaffold =
     cleanHints[2] ??
     cleanHints[1] ??
     cleanHints[0] ??
-    `Try this structure: define the idea, relate it to "${question}", and give one simple example.`
-  return `Stronger hint: ${strongestHint}`
+    `Define the idea in one sentence, relate it to this step, then add one simple example.`
+
+  if (attemptCount <= 1) {
+    return fallbackGentle
+  }
+  if (attemptCount === 2) {
+    return fallbackDirect
+  }
+  const shortQ =
+    question.length > 80 ? `${question.slice(0, 77).trim()}…` : question
+  return `${fallbackScaffold} (Prompt: ${shortQ})`
 }
 
 export function runFreeTutorEngine(

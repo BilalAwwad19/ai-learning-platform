@@ -1,9 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { LogOut, User } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { UserAvatar } from '@/components/user-avatar'
 import { signOut } from '@/lib/auth'
 import { useAuth } from '@/components/auth-provider'
 import {
@@ -33,8 +34,13 @@ export function AdminNavbar({ title = 'Control Panel' }: { title?: string }) {
           <ThemeToggle variant="icon" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Account menu">
-                <User className="h-5 w-5" />
+              <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+                <UserAvatar
+                  src={account?.avatar_url}
+                  name={account?.full_name}
+                  email={account?.email ?? ''}
+                  size="sm"
+                />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">

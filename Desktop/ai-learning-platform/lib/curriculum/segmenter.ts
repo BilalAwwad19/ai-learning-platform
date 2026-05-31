@@ -21,12 +21,14 @@ function segmentChapter(chapter: ParsedChapter): CurriculumSegment {
   const exampleBlocks = blocks.filter(isExampleBlock)
 
   const firstPara = paragraphs[0]?.text?.trim() ?? ''
+  const paragraphAtLeast20 = paragraphs
+    .map((p) => p.text.trim())
+    .find((t) => t.length >= 20)
+
   const objective =
     firstPara.length >= 40
       ? firstPara
-      : (paragraphs.map((p) => p.text.trim()).find((t) => t.length >= 20) ??
-        firstPara ||
-        chapter.title)
+      : (paragraphAtLeast20 ?? (firstPara || chapter.title))
 
   const examples: string[] = []
   for (const block of exampleBlocks) {

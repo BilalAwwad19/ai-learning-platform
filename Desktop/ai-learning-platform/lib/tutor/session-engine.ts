@@ -1,6 +1,6 @@
 /**
- * Authoritative tutor orchestration layer.
- * Routes and UI must call this module — do not reimplement evaluation, progress, mistakes, or difficulty here.
+ * SOURCE OF TRUTH — DO NOT DUPLICATE LOGIC
+ * Tutor evaluation, progress, mistakes, and difficulty. Routes/UI call POST /api/tutor/session only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { resolveStructuredPracticeQuizQuestion } from "@/lib/lesson-sections"
@@ -9,6 +9,7 @@ import {
   freeTutorEngine,
   type FreeTutorEngineOutput,
 } from "@/lib/tutor/free-tutor-engine"
+import { pickCoachEncouragement } from "@/lib/tutor/tutor-coaching-cycle"
 import { getWeakConcepts, trackMistake } from "@/lib/tutor/mistakes-manager"
 import { upsertUserLessonStateAfterTurn } from "@/lib/ai-tutor/user-lesson-state"
 import {
@@ -46,9 +47,9 @@ const TUTOR_SCORE_BY_STATUS = {
 } as const
 
 const TUTOR_EVALUATION_BY_STATUS = {
-  correct: "Answer meets expected understanding.",
-  partial: "Answer is partially correct; refine with key lesson terms.",
-  wrong: "Answer does not yet match the expected concept.",
+  correct: "Your answer includes the core idea this step expects.",
+  partial: "You have part of the idea — add the missing lesson term or example.",
+  wrong: "The main concept from this step is not clear in your answer yet.",
 } as const
 
 export type TutorSubmitUiPayload = {
@@ -62,24 +63,44 @@ export type TutorSubmitUiPayload = {
   hint: string
   evaluation_source: "rule"
   status: FreeTutorEngineOutput["status"]
+  encouragement: string
+  attempt_count: number
 }
 
 /** Maps engine output to UI feedback panel fields (render-only consumers). */
 export function buildTutorSubmitUiPayload(
   engineResult: FreeTutorEngineOutput,
-  submittedStep: number
+  submittedStep: number,
+  context?: {
+    maxSteps?: number
+    stepTitle?: string
+    attemptCount?: number
+  }
 ): TutorSubmitUiPayload {
+  const maxSteps = context?.maxSteps ?? submittedStep
+  const nextStep = engineResult.nextStep
+  const isFinal = nextStep >= maxSteps && engineResult.shouldAdvance
+  const nextLabel = isFinal
+    ? "Lesson recap"
+    : context?.stepTitle?.trim()
+      ? `Step ${nextStep}: ${context.stepTitle.trim()}`
+      : `Step ${nextStep}`
+
+  const attemptCount = Math.max(1, context?.attemptCount ?? 1)
+
   return {
     feedback: engineResult.feedback,
     evaluation: TUTOR_EVALUATION_BY_STATUS[engineResult.status],
     score: TUTOR_SCORE_BY_STATUS[engineResult.status],
     current_step: submittedStep,
-    next_step: engineResult.nextStep,
-    next_step_label: `Step ${engineResult.nextStep}`,
+    next_step: nextStep,
+    next_step_label: nextLabel,
     should_advance: engineResult.shouldAdvance,
     hint: engineResult.hint ?? "",
     evaluation_source: "rule",
     status: engineResult.status,
+    encouragement: pickCoachEncouragement(engineResult.status, attemptCount),
+    attempt_count: attemptCount,
   }
 }
 
@@ -245,7 +266,10 @@ export async function evaluateTutorSubmission(
 
   return {
     engineResult,
-    ui: buildTutorSubmitUiPayload(engineResult, input.step.stepNumber),
+    ui: buildTutorSubmitUiPayload(engineResult, input.step.stepNumber, {
+      maxSteps: input.maxSteps,
+      attemptCount: adaptiveAttempt,
+    }),
     concept,
     conceptMistakes,
     nextDifficulty,

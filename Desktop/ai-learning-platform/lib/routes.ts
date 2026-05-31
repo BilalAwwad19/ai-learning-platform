@@ -1,3 +1,4 @@
+import { getFinalProjectLessonId } from "@/lib/final-project-detection"
 import type { CourseWithModules, LessonWithProgress } from "@/lib/types"
 
 export function hasValidId(id: unknown): id is string {
@@ -30,9 +31,11 @@ export function logCourseNavigation(
     course:
       course && typeof course === "object"
         ? {
-            id: (course as { id?: unknown }).id,
-            course_id: (course as { course_id?: unknown }).course_id,
-            title: (course as { title?: unknown }).title,
+            id: resolveCourseId(course),
+            title: (() => {
+              const title = (course as Record<string, unknown>).title
+              return typeof title === "string" ? title : undefined
+            })(),
           }
         : course,
   })
@@ -70,10 +73,22 @@ export function getCourseLessons(course: CourseWithModules): LessonWithProgress[
   )
 }
 
+/** Lessons counted toward completion and resume (excludes detected final project). */
+export function getCourseLessonsForCompletion(
+  course: CourseWithModules
+): LessonWithProgress[] {
+  const finalProjectId = getFinalProjectLessonId(course)
+  const lessons = getCourseLessons(course)
+  if (!finalProjectId) return lessons
+  return lessons.filter((lesson) => lesson.id !== finalProjectId)
+}
+
 export function getResumeLesson(
   course: CourseWithModules
 ): LessonWithProgress | null {
-  const lessons = getCourseLessons(course).filter((lesson) => hasValidId(lesson.id))
+  const lessons = getCourseLessonsForCompletion(course).filter((lesson) =>
+    hasValidId(lesson.id)
+  )
   return lessons.find((lesson) => !lesson.completed) ?? lessons.at(-1) ?? null
 }
 

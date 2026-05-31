@@ -8,6 +8,11 @@ import { EmptyStateCard } from "@/components/empty-state-card"
 import { SectionHeader } from "@/components/section-header"
 import { DashboardPageShell } from "@/components/dashboard-page-shell"
 import { ds } from "@/lib/design-system"
+import {
+  countCompletedCourses,
+  countEnrolledCourses,
+  countInProgressCourses,
+} from "@/lib/enrollment-display-stats"
 import { fetchEnrolledCoursesWithCurriculum } from "@/lib/enrollments"
 import { resolveCourseId } from "@/lib/routes"
 import { cn } from "@/lib/utils"
@@ -21,12 +26,8 @@ export default async function DashboardPage() {
 
   const courses = await fetchEnrolledCoursesWithCurriculum(supabase, user?.id)
   const userName = user?.user_metadata?.full_name || user?.email || "there"
-  const inProgressCount = courses.filter(
-    (course) => course.progress > 0 && course.progress < 100
-  ).length
-  const completedCount = courses.filter(
-    (course) => course.is_course_complete === true
-  ).length
+  const inProgressCount = countInProgressCourses(courses)
+  const completedCount = countCompletedCourses(courses)
 
   return (
     <DashboardPageShell
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
       <div className={cn("grid md:grid-cols-3", ds.spacing.grid)}>
         <DashboardStatCard
           icon={BookOpen}
-          value={courses.length}
+          value={countEnrolledCourses(courses)}
           label="Enrolled courses"
         />
         <DashboardStatCard

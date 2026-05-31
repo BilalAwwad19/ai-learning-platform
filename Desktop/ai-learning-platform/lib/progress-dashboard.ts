@@ -1,4 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  countCompletedCourses,
+  countInProgressCourses,
+} from '@/lib/enrollment-display-stats'
 import { fetchEnrolledCoursesWithCurriculum } from '@/lib/enrollments'
 import type {
   Achievement,
@@ -175,13 +179,8 @@ function buildStatsFromCourses(
 
   const streak = calculateStreak(completedDates)
 
-  const completedCourses = courses.filter(
-    (c) => c.is_course_complete === true
-  ).length
-  const inProgressCourses = courses.filter((c) => {
-    const lessonPct = c.lesson_progress ?? c.progress ?? 0
-    return !c.is_course_complete && lessonPct > 0
-  }).length
+  const completedCourses = countCompletedCourses(courses)
+  const inProgressCourses = countInProgressCourses(courses)
 
   return {
     totalLessonsCompleted,
